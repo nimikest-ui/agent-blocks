@@ -1,0 +1,158 @@
+# ============================================================================
+# Example Topology: Red Team Aggressive Setup
+# Fast, loud scanning with Grok + in-memory storage
+# ============================================================================
+
+name: "RedTeamStandard"
+version: "1.0"
+description: "Aggressive red team configuration optimized for speed"
+
+# Block definitions
+blocks:
+  # Personality - defines agent behavior
+  personality:
+    type: RedTeamAggressivePersonality
+    config:
+      name: "Aggressive Red Team"
+      temperature: 0.8
+
+  # Input parser
+  input:
+    type: InputBlock
+    config:
+      source: cli
+  
+  # Task classifier
+  classifier:
+    type: TaskClassifierBlock
+    config:
+      method: regex
+  
+  # Memory recall (check past similar tasks)
+  episodic_recall:
+    type: ChromaMemoryBlock
+    config:
+      persist_directory: ./memory/episodes
+      collection_name: episodes
+  
+  # Smart router (picks best LLM for task)
+  router:
+    type: SmartRouterBlock
+    config:
+      learning_enabled: true
+      min_samples: 3
+      prefer_cloud: true
+  
+  # LLM providers
+  grok:
+    type: OpenAIProviderBlock
+    config:
+      api_key: ${GROK_API_KEY}
+      base_url: https://api.x.ai/v1
+      model: grok-beta
+      max_tokens: 4000
+  
+  ollama:
+    type: OllamaProviderBlock
+    config:
+      base_url: http://localhost:11434
+      model: llama3
+  
+  # Tool executor
+  tool_exec:
+    type: ToolExecutorBlock
+    config:
+      max_iterations: 20
+      parallel_execution: true
+      confirmation_required: false
+  
+  # Evaluator
+  eval:
+    type: EvaluatorBlock
+    config:
+      quality_threshold: 0.5
+      semantic_eval: false
+  
+  # Memory storage
+  memory_store:
+    type: ChromaMemoryBlock
+    config:
+      persist_directory: ./memory/episodes
+      collection_name: episodes
+  
+  # Audit log
+  audit:
+    type: AuditLogBlock
+    config:
+      log_path: ./logs/audit.jsonl
+
+# Connections between blocks
+connections:
+  # Input → Classifier
+  - from: input.output
+    to: classifier.input
+    joint: pipe
+  
+  # Classifier → Episodic Recall (parallel)
+  - from: classifier.output
+    to: episodic_recall.query
+    joint: pipe
+  
+  # Episodic Recall → Router
+  - from: episodic_recall.result
+    to: router.input
+    joint: pipe
+  
+  # Router → Grok (if complex task)
+  - from: router.output
+    to: grok.messages
+    joint: switch
+    condition: "task_type in ['exploit', 'code', 'analysis']"
+  
+  # Router → Ollama (if simple task)
+  - from: router.output
+    to: ollama.messages
+    joint: switch
+    condition: "task_type in ['recon', 'scan', 'enumerate']"
+  
+  # LLM → Tool Executor (loop for tool calls)
+  - from: grok.response
+    to: tool_exec.input
+    joint: loop
+    max_iterations: 20
+    condition: "has_tool_call(response)"
+  
+  - from: ollama.response
+    to: tool_exec.input
+    joint: loop
+    max_iterations: 20
+    condition: "has_tool_call(response)"
+  
+  # Tool Executor → Evaluator
+  - from: tool_exec.output
+    to: eval.input
+    joint: pipe
+  
+  # Evaluator → Memory + Audit (parallel broadcast)
+  - from: eval.output
+    to: memory_store.document
+    joint: broadcast
+  
+  - from: eval.output
+    to: audit.log
+    joint: broadcast
+
+# Execution settings
+execution:
+  max_runtime: 600  # 10 minutes
+  timeout_per_block: 60
+  error_handling: continue  # or stop
+  
+# Monitoring
+monitoring:
+  enabled: true
+  metrics:
+    - block_latency
+    - success_rate
+    - tool_usage
+    - memory_size

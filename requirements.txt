@@ -1,0 +1,65 @@
+# ============================================================================
+# Agent-Blocks Requirements
+# ============================================================================
+
+# Core dependencies (required)
+openai>=1.0.0                    # OpenAI SDK (Grok, OpenRouter compatible)
+requests>=2.31.0                 # HTTP client for Ollama, tools
+
+# Optional LLM providers (install what you need)
+anthropic>=0.18.0                # Claude models
+litellm>=1.0.0                   # Universal LLM router (100+ providers)
+
+# Optional memory backends (install what you need)
+chromadb>=0.4.0                  # Vector database for semantic search
+redis>=5.0.0                     # Fast in-memory cache
+# sqlite3 is built-in to Python
+
+# Web interface for visual composer
+flask>=3.0.0                     # Web framework
+flask-cors>=4.0.0                # CORS support for API
+pyyaml>=6.0                      # YAML topology files
+
+# Development tools (optional)
+pytest>=7.4.0                    # Testing framework
+black>=23.0.0                    # Code formatter
+pylint>=3.0.0                    # Linter
+
+# Additional useful packages
+python-dotenv>=1.0.0             # Environment variables
+pydantic>=2.0.0                  # Data validation (if using structured output)
+
+# ── Retrieval blocks ──────────────────────────────────────────────────────
+sentence-transformers>=2.7.0     # Local embeddings (RAGBlock, FlowRAGBlock, HybridSearch)
+rank-bm25>=0.2.2                 # BM25 sparse retrieval (HybridSearchBlock)
+networkx>=3.3                    # Knowledge graph (KAGBlock)
+
+# ── Browser automation blocks ─────────────────────────────────────────────
+playwright>=1.44.0               # Browser automation (BrowserControlBlock + Login + Stealth)
+# After install run: playwright install chromium firefox webkit
+
+# ── Vision blocks ─────────────────────────────────────────────────────────
+mss>=9.0.1                       # Cross-platform screen capture (ScreenCaptureBlock)
+pyautogui>=0.9.54                # Mouse/keyboard control (VisualAgentBlock)
+pygetwindow>=0.0.9               # Window title/region helper
+pillow>=10.3.0                   # Image handling
+opencv-python>=4.9.0.80         # Optional: computer vision analysis
+pytesseract>=0.3.10              # Optional: OCR from screenshots
+
+# ── Auth / 2FA ────────────────────────────────────────────────────────────
+pyotp>=2.9.0                     # TOTP 2FA codes (BrowserLoginBlock)
+
+# ── GitHub integration ────────────────────────────────────────────────────
+PyGithub>=2.3.0                  # GitHub REST API (GitHubToolBlock)
+GitPython>=3.1.43                # Git clone/pull/push (TopReposBlock)
+
+# ── Session logging / report export ──────────────────────────────────────
+jinja2>=3.1.4                    # HTML report templating (BrowserLoggerBlock)
+
+# ── Operator interface blocks ─────────────────────────────────────────────
+flask-socketio>=5.3.0            # WebSocket chat (ChatWebUIBlock)
+prompt-toolkit>=3.0.0            # Rich CLI interface (CLIOperatorBlock)
+
+# ── Optional cookie extraction ────────────────────────────────────────────
+# browser-cookie3>=0.19.1        # Export cookies from live browser (optional)
+

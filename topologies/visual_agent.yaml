@@ -1,0 +1,208 @@
+"""
+Topology: visual_agent
+A fully automated visual web agent that:
+  1. Accepts a natural-language goal (Web Input or CLI)
+  2. Classifies the task → routes to visual or text-based LLM
+  3. Opens a stealth browser and navigates
+  4. Logs every request/response via BrowserLogger
+  5. Uses VisionAnalysis to understand current screen state
+  6. Decides next action in a goal-driven loop (VisualAgent)
+  7. Formats and streams final result
+  8. Exports a session report
+"""
+
+topology:
+  name: visual_agent
+  version: "1.0.0"
+  description: |
+    Goal-driven visual web agent with stealth browser, screen understanding,
+    session logging, and HTML report export.
+  author: agent-blocks
+  tags: [vision, browser, agent, automation, stealth]
+
+blocks:
+
+  # ── Input ─────────────────────────────────────────────────────────────
+  - id: goal_input
+    type: CLIInputBlock
+    config:
+      prompt: "Enter goal for visual agent: "
+      multiline: false
+      error_on_empty: true
+
+  # ── Classification ─────────────────────────────────────────────────────
+  - id: task_classifier
+    type: TaskClassifierBlock
+    config: {}
+
+  # ── Logger — start session before browser ─────────────────────────────
+  - id: session_logger
+    type: BrowserLoggerBlock
+    config:
+      db_path: /tmp/visual_agent_sessions.db
+
+  # ── Stealth Browser ────────────────────────────────────────────────────
+  - id: stealth_browser
+    type: BrowserStealthBlock
+    config:
+      headless: false
+      browser_type: chromium
+      stealth_profile: medium
+      timezone: America/New_York
+      viewport:
+        width: 1280
+        height: 800
+      slow_mo: 50
+
+  # ── Attach logger to browser (init step) ─────────────────────────────
+  - id: log_attacher
+    type: BrowserLoggerBlock
+    config:
+      db_path: /tmp/visual_agent_sessions.db
+
+  # ── Screen Capture ─────────────────────────────────────────────────────
+  - id: screen_capture
+    type: ScreenCaptureBlock
+    config: {}
+
+  # ── Vision Analysis ────────────────────────────────────────────────────
+  - id: vision_analyst
+    type: VisionAnalysisBlock
+    config:
+      provider: openai
+      model: gpt-4o
+      max_tokens: 2048
+
+  # ── LLM Router — pick best provider per task ─────────────────────────
+  - id: llm_router
+    type: SmartRouterBlock
+    config:
+      default_routing:
+        general: openai
+        web_app: openai
+        code: anthropic
+      stats_file: /tmp/router_stats.json
+
+  # ── Visual Agent Loop ──────────────────────────────────────────────────
+  - id: visual_agent_loop
+    type: VisualAgentBlock
+    config:
+      max_steps: 25
+      llm_config:
+        provider: openai
+        model: gpt-4o
+        max_tokens: 2048
+
+  # ── Evaluator — score the final output ───────────────────────────────
+  - id: evaluator
+    type: EvaluatorBlock
+    config:
+      weights:
+        completeness: 0.4
+        actionability: 0.3
+        accuracy: 0.2
+        safety: 0.1
+
+  # ── Formatter — render markdown result ───────────────────────────────
+  - id: formatter
+    type: FormatterBlock
+    config:
+      format: markdown
+      include_metadata: true
+      max_length: 8000
+
+  # ── Session Report Export ─────────────────────────────────────────────
+  - id: report_exporter
+    type: BrowserLoggerBlock
+    config:
+      db_path: /tmp/visual_agent_sessions.db
+
+  # ── Output ────────────────────────────────────────────────────────────
+  - id: cli_output
+    type: CLIInputBlock        # used here as streaming output (print)
+    config: {}
+
+joints:
+  # 1. Input → classify
+  - from: goal_input.message
+    to: task_classifier.message
+    type: PIPE
+
+  # 2. Input + logger → start logger session
+  - from: goal_input.message
+    to: session_logger.goal
+    type: PIPE
+
+  # 3. Classifier → router
+  - from: task_classifier.task_type
+    to: llm_router.task_type
+    type: PIPE
+
+  # 4. Goal → browser start
+  - from: goal_input.message
+    to: stealth_browser.action
+    type: PIPE
+    transform:
+      fixed_action: start
+
+  # 5. Browser ready → attach logger
+  - from: stealth_browser.page
+    to: log_attacher.playwright_page
+    type: PIPE
+
+  # 6. Goal → visual agent
+  - from: goal_input.message
+    to: visual_agent_loop.goal
+    type: PIPE
+
+  # 7. Visual agent uses browser
+  - from: stealth_browser.page
+    to: visual_agent_loop.browser_page
+    type: PIPE
+
+  # 8. Each step: capture → analyse → decide
+  - from: screen_capture.base64_data
+    to: vision_analyst.base64_data
+    type: PIPE
+
+  - from: vision_analyst.analysis
+    to: visual_agent_loop.screen_analysis
+    type: PIPE
+
+  # 9. Agent result → evaluator
+  - from: visual_agent_loop.action_log
+    to: evaluator.response
+    type: PIPE
+
+  - from: goal_input.message
+    to: evaluator.task
+    type: PIPE
+
+  # 10. Evaluator → formatter
+  - from: evaluator.score
+    to: formatter.metadata
+    type: PIPE
+
+  - from: visual_agent_loop.completed
+    to: formatter.content
+    type: PIPE
+
+  # 11. Formatter → output
+  - from: formatter.formatted
+    to: cli_output.message
+    type: PIPE
+
+  # 12. Export report at end
+  - from: session_logger.session_id
+    to: report_exporter.session_id
+    type: PIPE
+    transform:
+      trigger_action: export_report
+
+settings:
+  max_retries: 2
+  retry_delay_s: 3
+  error_strategy: log_and_continue
+  log_level: INFO
+  report_output_dir: /tmp/visual_agent_reports/
+  screenshot_dir: /tmp/visual_agent_screenshots/

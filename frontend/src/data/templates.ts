@@ -1,0 +1,120 @@
+/* ── Blueprint Templates ────────────────────────────────────────────── */
+import type { BlueprintTemplate } from '../types';
+
+export const BLUEPRINTS: BlueprintTemplate[] = [
+  {
+    id: 'basic-chatbot',
+    name: 'Basic Chatbot',
+    description: 'Simple input → LLM → output pipeline',
+    icon: '💬',
+    blocks: [
+      { id: 'input_1', type: 'CLIInputBlock', config: {}, position: { x: 100, y: 200 } },
+      { id: 'llm_1', type: 'OpenAIProviderBlock', config: { model: 'gpt-4o-mini' }, position: { x: 400, y: 200 } },
+    ],
+    joints: [
+      { id: 'e-bp-1', source: 'input_1', sourcePort: 'message', target: 'llm_1', targetPort: 'prompt', jointType: 'pipe' },
+    ],
+  },
+  {
+    id: 'rag-pipeline',
+    name: 'RAG Pipeline',
+    description: 'Input → Classify → Retrieve → LLM → Evaluate',
+    icon: '🔍',
+    blocks: [
+      { id: 'input_1', type: 'CLIInputBlock', config: {}, position: { x: 80, y: 200 } },
+      { id: 'classify_1', type: 'TaskClassifierBlock', config: {}, position: { x: 340, y: 200 } },
+      { id: 'rag_1', type: 'RAGBlock', config: {}, position: { x: 600, y: 140 } },
+      { id: 'llm_1', type: 'OpenAIProviderBlock', config: { model: 'gpt-4o' }, position: { x: 860, y: 200 } },
+      { id: 'eval_1', type: 'EvaluatorBlock', config: {}, position: { x: 1120, y: 200 } },
+    ],
+    joints: [
+      { id: 'e-bp-1', source: 'input_1', sourcePort: 'message', target: 'classify_1', targetPort: 'message', jointType: 'pipe' },
+      { id: 'e-bp-2', source: 'classify_1', sourcePort: 'task_type', target: 'rag_1', targetPort: 'query', jointType: 'pipe' },
+      { id: 'e-bp-3', source: 'rag_1', sourcePort: 'results', target: 'llm_1', targetPort: 'prompt', jointType: 'pipe' },
+      { id: 'e-bp-4', source: 'llm_1', sourcePort: 'response', target: 'eval_1', targetPort: 'response', jointType: 'pipe' },
+    ],
+  },
+  {
+    id: 'web-scout',
+    name: 'Web Recon Agent',
+    description: 'Browser → Screen capture → Vision analysis → Report',
+    icon: '🕵️',
+    blocks: [
+      { id: 'input_1', type: 'CLIInputBlock', config: {}, position: { x: 80, y: 200 } },
+      { id: 'browser_1', type: 'BrowserStealthBlock', config: { headless: true }, position: { x: 340, y: 140 } },
+      { id: 'logger_1', type: 'BrowserLoggerBlock', config: {}, position: { x: 340, y: 320 } },
+      { id: 'capture_1', type: 'ScreenCaptureBlock', config: {}, position: { x: 600, y: 200 } },
+      { id: 'vision_1', type: 'VisionAnalysisBlock', config: { provider: 'openai' }, position: { x: 860, y: 200 } },
+      { id: 'eval_1', type: 'EvaluatorBlock', config: {}, position: { x: 1120, y: 200 } },
+    ],
+    joints: [
+      { id: 'e-bp-1', source: 'input_1', sourcePort: 'message', target: 'browser_1', targetPort: 'action', jointType: 'pipe' },
+      { id: 'e-bp-2', source: 'browser_1', sourcePort: 'page', target: 'logger_1', targetPort: 'playwright_page', jointType: 'fork' },
+      { id: 'e-bp-3', source: 'browser_1', sourcePort: 'page', target: 'capture_1', targetPort: 'page', jointType: 'pipe' },
+      { id: 'e-bp-4', source: 'capture_1', sourcePort: 'base64_data', target: 'vision_1', targetPort: 'base64_data', jointType: 'pipe' },
+      { id: 'e-bp-5', source: 'vision_1', sourcePort: 'analysis', target: 'eval_1', targetPort: 'response', jointType: 'pipe' },
+    ],
+  },
+  {
+    id: 'red-team',
+    name: 'Red Team Pipeline',
+    description: 'Classify → Route → Shell/Tool exec → Evaluate',
+    icon: '🔴',
+    blocks: [
+      { id: 'input_1', type: 'CLIInputBlock', config: {}, position: { x: 80, y: 220 } },
+      { id: 'classify_1', type: 'TaskClassifierBlock', config: {}, position: { x: 340, y: 220 } },
+      { id: 'router_1', type: 'SmartRouterBlock', config: {}, position: { x: 600, y: 220 } },
+      { id: 'tool_1', type: 'ToolExecutorBlock', config: {}, position: { x: 860, y: 140 } },
+      { id: 'shell_1', type: 'ShellExecBlock', config: {}, position: { x: 860, y: 320 } },
+      { id: 'eval_1', type: 'EvaluatorBlock', config: {}, position: { x: 1120, y: 220 } },
+    ],
+    joints: [
+      { id: 'e-bp-1', source: 'input_1', sourcePort: 'message', target: 'classify_1', targetPort: 'message', jointType: 'pipe' },
+      { id: 'e-bp-2', source: 'classify_1', sourcePort: 'task_type', target: 'router_1', targetPort: 'task_type', jointType: 'pipe' },
+      { id: 'e-bp-3', source: 'router_1', sourcePort: 'routed', target: 'tool_1', targetPort: 'command', jointType: 'switch' },
+      { id: 'e-bp-4', source: 'router_1', sourcePort: 'routed', target: 'shell_1', targetPort: 'command', jointType: 'switch' },
+      { id: 'e-bp-5', source: 'tool_1', sourcePort: 'result', target: 'eval_1', targetPort: 'response', jointType: 'pipe' },
+      { id: 'e-bp-6', source: 'shell_1', sourcePort: 'result', target: 'eval_1', targetPort: 'response', jointType: 'pipe' },
+    ],
+  },
+  {
+    id: 'github-analyzer',
+    name: 'GitHub Analyzer',
+    description: 'Search repos → Clone → Analyze code → Report',
+    icon: '🐙',
+    blocks: [
+      { id: 'input_1', type: 'CLIInputBlock', config: {}, position: { x: 80, y: 200 } },
+      { id: 'gh_1', type: 'TopReposBlock', config: {}, position: { x: 340, y: 200 } },
+      { id: 'gh_tool_1', type: 'GitHubToolBlock', config: {}, position: { x: 600, y: 200 } },
+      { id: 'llm_1', type: 'AnthropicProviderBlock', config: { model: 'claude-sonnet-4-20250514' }, position: { x: 860, y: 200 } },
+      { id: 'eval_1', type: 'EvaluatorBlock', config: {}, position: { x: 1120, y: 200 } },
+    ],
+    joints: [
+      { id: 'e-bp-1', source: 'input_1', sourcePort: 'message', target: 'gh_1', targetPort: 'query', jointType: 'pipe' },
+      { id: 'e-bp-2', source: 'gh_1', sourcePort: 'results', target: 'gh_tool_1', targetPort: 'action', jointType: 'pipe' },
+      { id: 'e-bp-3', source: 'gh_tool_1', sourcePort: 'result', target: 'llm_1', targetPort: 'prompt', jointType: 'pipe' },
+      { id: 'e-bp-4', source: 'llm_1', sourcePort: 'response', target: 'eval_1', targetPort: 'response', jointType: 'pipe' },
+    ],
+  },
+  {
+    id: 'interactive-chatbot',
+    name: 'Interactive Chatbot',
+    description: 'Web chat → Classify → Route → LLM → Loop back to chat',
+    icon: '🗣️',
+    blocks: [
+      { id: 'chat_1', type: 'ChatWebUIBlock', config: { port: 7860, theme: 'terminal' }, position: { x: 80, y: 220 } },
+      { id: 'classify_1', type: 'TaskClassifierBlock', config: {}, position: { x: 380, y: 220 } },
+      { id: 'router_1', type: 'SmartRouterBlock', config: {}, position: { x: 640, y: 220 } },
+      { id: 'llm_1', type: 'OpenAIProviderBlock', config: { model: 'gpt-4o' }, position: { x: 940, y: 140 } },
+      { id: 'llm_2', type: 'AnthropicProviderBlock', config: { model: 'claude-sonnet-4-20250514' }, position: { x: 940, y: 320 } },
+    ],
+    joints: [
+      { id: 'e-bp-1', source: 'chat_1', sourcePort: 'message', target: 'classify_1', targetPort: 'message', jointType: 'pipe' },
+      { id: 'e-bp-2', source: 'classify_1', sourcePort: 'task_type', target: 'router_1', targetPort: 'task_type', jointType: 'pipe' },
+      { id: 'e-bp-3', source: 'router_1', sourcePort: 'routed', target: 'llm_1', targetPort: 'prompt', jointType: 'switch' },
+      { id: 'e-bp-4', source: 'router_1', sourcePort: 'routed', target: 'llm_2', targetPort: 'prompt', jointType: 'switch' },
+      { id: 'e-bp-5', source: 'llm_1', sourcePort: 'response', target: 'chat_1', targetPort: 'response', jointType: 'loop' },
+      { id: 'e-bp-6', source: 'llm_2', sourcePort: 'response', target: 'chat_1', targetPort: 'response', jointType: 'loop' },
+    ],
+  },
+];

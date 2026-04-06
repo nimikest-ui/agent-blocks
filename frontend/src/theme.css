@@ -1,0 +1,462 @@
+@import "tailwindcss";
+
+/* ── Retro Terminal Theme ──────────────────────────────────────────────── */
+@theme {
+  --color-terminal-black: #0a0a0a;
+  --color-terminal-dark: #0f0f0f;
+  --color-terminal-panel: #111111;
+  --color-terminal-border: #1a1a1a;
+  --color-terminal-muted: #333333;
+  --color-phosphor: #00ff41;
+  --color-phosphor-dim: #00cc33;
+  --color-phosphor-bright: #33ff66;
+  --color-amber: #ffb000;
+  --color-amber-dim: #cc8800;
+  --color-red-alert: #ff3333;
+  --color-cyan-info: #00ffff;
+  --color-blue-link: #4a90e2;
+  --font-family-mono: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
+}
+
+/* ── Global Base ───────────────────────────────────────────────────────── */
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--color-terminal-black);
+  color: var(--color-phosphor);
+  font-family: var(--font-family-mono);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+::selection {
+  background: var(--color-phosphor);
+  color: var(--color-terminal-black);
+}
+
+/* ── Scrollbar ─────────────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-terminal-dark);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-terminal-muted);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-phosphor-dim);
+}
+
+/* ── MIDI Radio animations ─────────────────────────────────────────────── */
+@keyframes radio-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: .4; transform: scale(1.6); }
+}
+@keyframes bar-dance {
+  0%   { height: 3px; }
+  100% { height: 20px; }
+}
+
+/* ── CRT Scanlines ─────────────────────────────────────────────────────── */
+.crt-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 255, 65, 0.03) 0px,
+    rgba(0, 255, 65, 0.03) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  mix-blend-mode: overlay;
+}
+.crt-overlay::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.4) 100%);
+}
+
+/* ── Glow Effects ──────────────────────────────────────────────────────── */
+.glow-text {
+  text-shadow: 0 0 4px var(--color-phosphor), 0 0 8px rgba(0, 255, 65, 0.3);
+}
+.glow-border {
+  box-shadow: 0 0 4px rgba(0, 255, 65, 0.2), inset 0 0 4px rgba(0, 255, 65, 0.05);
+}
+.glow-amber {
+  text-shadow: 0 0 4px var(--color-amber), 0 0 8px rgba(255, 176, 0, 0.3);
+}
+
+/* ── React Flow Overrides ──────────────────────────────────────────────── */
+.react-flow__background {
+  background: var(--color-terminal-black) !important;
+}
+.react-flow__minimap {
+  background: var(--color-terminal-dark) !important;
+  border: 1px solid var(--color-terminal-border) !important;
+  border-radius: 4px;
+}
+.react-flow__controls {
+  background: var(--color-terminal-panel) !important;
+  border: 1px solid var(--color-terminal-border) !important;
+  border-radius: 4px;
+}
+.react-flow__controls button {
+  background: var(--color-terminal-panel) !important;
+  color: var(--color-phosphor) !important;
+  border-color: var(--color-terminal-border) !important;
+}
+.react-flow__controls button:hover {
+  background: var(--color-terminal-dark) !important;
+}
+.react-flow__edge-path {
+  stroke: var(--color-phosphor-dim) !important;
+  stroke-width: 2;
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--color-phosphor) !important;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 4px var(--color-phosphor));
+}
+.react-flow__handle {
+  width: 8px !important;
+  height: 8px !important;
+  background: var(--color-terminal-muted) !important;
+  border: 1px solid var(--color-phosphor-dim) !important;
+}
+.react-flow__handle:hover {
+  background: var(--color-phosphor) !important;
+  box-shadow: 0 0 6px var(--color-phosphor);
+}
+.react-flow__connection-line {
+  stroke: var(--color-phosphor) !important;
+  stroke-dasharray: 5 5;
+}
+.react-flow__node.selected {
+  outline: none !important;
+}
+
+/* ── Block Node ────────────────────────────────────────────────────────── */
+.block-node {
+  background: var(--color-terminal-panel);
+  border: 1px solid var(--color-terminal-border);
+  border-radius: 5px;
+  min-width: 140px;
+  max-width: 190px;
+  font-family: var(--font-family-mono);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.block-node:hover {
+  border-color: var(--color-phosphor-dim);
+}
+.block-node.selected {
+  border-color: var(--color-phosphor);
+  box-shadow: 0 0 8px rgba(0, 255, 65, 0.3), inset 0 0 8px rgba(0, 255, 65, 0.05);
+}
+.block-node-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--color-terminal-border);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.block-node-ports {
+  padding: 4px 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: #777;
+}
+.block-node-ports .port-label {
+  color: var(--color-phosphor-dim);
+}
+
+/* ── Ghost Blueprint ───────────────────────────────────────────────────── */
+.blueprint-ghost {
+  opacity: 0.15;
+  border: 2px dashed var(--color-phosphor-dim);
+  pointer-events: none;
+  animation: ghost-pulse 2s ease-in-out infinite;
+}
+@keyframes ghost-pulse {
+  0%, 100% { opacity: 0.1; }
+  50% { opacity: 0.25; }
+}
+
+/* ── Diagnostics ───────────────────────────────────────────────────────── */
+.diag-error { color: var(--color-red-alert); }
+.diag-warn { color: var(--color-amber); }
+.diag-info { color: var(--color-cyan-info); }
+.diag-ok { color: var(--color-phosphor); }
+
+/* ── Panel Shared ──────────────────────────────────────────────────────── */
+.panel {
+  background: var(--color-terminal-panel);
+  border: 1px solid var(--color-terminal-border);
+  font-family: var(--font-family-mono);
+}
+.panel {
+  background: #131313;
+}
+.panel-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid #222;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--color-phosphor);
+}
+
+/* ── Input ─────────────────────────────────────────────────────────────── */
+input, textarea, select {
+  background: #161616;
+  border: 1px solid #2a2a2a;
+  color: #ddd;
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  outline: none;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: var(--color-phosphor-dim);
+  box-shadow: 0 0 4px rgba(0, 255, 65, 0.2);
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+.btn {
+  background: var(--color-terminal-dark);
+  color: #aaa;
+  border: 1px solid #2a2a2a;
+  font-family: var(--font-family-mono);
+  font-size: 13px;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  position: relative;
+}
+.btn:hover {
+  border-color: var(--color-phosphor-dim);
+  color: var(--color-phosphor);
+  background: var(--color-terminal-panel);
+}
+
+/* Active / ON state — full glow */
+.btn-active {
+  color: var(--color-phosphor);
+  border-color: var(--color-phosphor-dim);
+  background: rgba(0, 255, 65, 0.1);
+  text-shadow: 0 0 6px rgba(0, 255, 65, 0.5);
+  box-shadow: 0 0 6px rgba(0, 255, 65, 0.15), inset 0 0 6px rgba(0, 255, 65, 0.05);
+}
+.btn-active:hover {
+  background: rgba(0, 255, 65, 0.18);
+  border-color: var(--color-phosphor);
+  box-shadow: 0 0 10px rgba(0, 255, 65, 0.3), inset 0 0 8px rgba(0, 255, 65, 0.08);
+}
+
+/* Legacy alias */
+.btn-primary {
+  color: var(--color-phosphor);
+  background: rgba(0, 255, 65, 0.1);
+  border-color: var(--color-phosphor-dim);
+  text-shadow: 0 0 6px rgba(0, 255, 65, 0.5);
+  box-shadow: 0 0 6px rgba(0, 255, 65, 0.15), inset 0 0 6px rgba(0, 255, 65, 0.05);
+}
+.btn-primary:hover {
+  background: rgba(0, 255, 65, 0.2);
+  border-color: var(--color-phosphor);
+}
+
+/* Error blink — red pulsing border + text */
+.btn-error-blink {
+  animation: error-blink 0.6s ease-in-out 5;
+  color: var(--color-red-alert);
+  border-color: var(--color-red-alert);
+}
+@keyframes error-blink {
+  0%, 100% { border-color: var(--color-red-alert); color: var(--color-red-alert); background: rgba(255, 51, 51, 0.08); }
+  50%      { border-color: transparent; color: var(--color-terminal-muted); background: var(--color-terminal-dark); }
+}
+
+/* Success flash — brief green pop */
+.btn-flash-ok {
+  animation: flash-ok 0.5s ease-out 1;
+}
+@keyframes flash-ok {
+  0%   { background: rgba(0, 255, 65, 0.35); box-shadow: 0 0 14px rgba(0, 255, 65, 0.5); }
+  100% { background: rgba(0, 255, 65, 0.1); box-shadow: none; }
+}
+
+/* Warn blink — amber pulsing (disconnected) */
+.btn-warn-blink {
+  animation: warn-blink 1.2s ease-in-out infinite;
+}
+@keyframes warn-blink {
+  0%, 100% { border-color: var(--color-amber-dim); color: var(--color-amber); }
+  50%      { border-color: transparent; color: var(--color-terminal-muted); }
+}
+
+.btn-danger {
+  color: var(--color-red-alert);
+  border-color: rgba(255, 51, 51, 0.3);
+}
+.btn-danger:hover {
+  background: rgba(255, 51, 51, 0.1);
+  border-color: var(--color-red-alert);
+}
+
+/* LED indicator dot — placed inside buttons */
+.led {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.led-off {
+  background: var(--color-terminal-muted);
+}
+.led-on {
+  background: var(--color-phosphor);
+  box-shadow: 0 0 4px var(--color-phosphor), 0 0 8px rgba(0, 255, 65, 0.4);
+}
+.led-red {
+  background: var(--color-red-alert);
+  box-shadow: 0 0 4px var(--color-red-alert);
+  animation: led-blink 0.8s ease-in-out infinite;
+}
+.led-amber {
+  background: var(--color-amber);
+  box-shadow: 0 0 4px var(--color-amber);
+  animation: led-blink 1.5s ease-in-out infinite;
+}
+@keyframes led-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.2; }
+}
+
+/* ── Blinking cursor ───────────────────────────────────────────────────── */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.cursor-blink::after {
+  content: "█";
+  animation: blink 1s step-end infinite;
+  color: var(--color-phosphor);
+}
+
+/* ── Guide Panel ───────────────────────────────────────────────────────── */
+@keyframes typewriter-fade {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.guide-narrator {
+  color: var(--color-phosphor);
+  font-size: 13px;
+  line-height: 1.7;
+  text-shadow: 0 0 6px rgba(0, 255, 65, 0.35);
+}
+.guide-narrator p {
+  animation: typewriter-fade 0.4s ease-out both;
+}
+.guide-narrator p:nth-child(2) { animation-delay: 0.15s; }
+.guide-narrator p:nth-child(3) { animation-delay: 0.30s; }
+.guide-narrator p:nth-child(4) { animation-delay: 0.45s; }
+
+.guide-choice {
+  background: #161616;
+  border: 1px solid #2a2a2a;
+  border-radius: 5px;
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  color: #999;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.guide-choice:hover {
+  border-color: var(--color-phosphor-dim);
+  color: var(--color-phosphor);
+  background: #1a1a1a;
+}
+.guide-choice.selected {
+  border-color: var(--color-phosphor);
+  color: var(--color-phosphor);
+  background: rgba(0, 255, 65, 0.08);
+  box-shadow: 0 0 6px rgba(0, 255, 65, 0.15), inset 0 0 4px rgba(0, 255, 65, 0.05);
+}
+.guide-choice .choice-title {
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.guide-choice .choice-desc {
+  font-size: 11px;
+  color: #777;
+  margin-top: 2px;
+}
+.guide-choice.selected .choice-desc {
+  color: var(--color-phosphor-dim);
+}
+
+.guide-progress {
+  display: flex;
+  gap: 4px;
+  justify-content: center;
+  padding: 8px 0;
+}
+.guide-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #333;
+  transition: all 0.3s;
+}
+.guide-dot.completed {
+  background: var(--color-phosphor-dim);
+  opacity: 0.5;
+}
+.guide-dot.current {
+  background: var(--color-phosphor);
+  box-shadow: 0 0 6px var(--color-phosphor);
+}
+.guide-summary-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid #1a1a1a;
+  font-size: 11px;
+}
+.guide-summary-item .label {
+  color: #777;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+.guide-summary-item .value {
+  color: var(--color-phosphor);
+  font-weight: 600;
+}
