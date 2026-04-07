@@ -140,6 +140,7 @@ class EvaluatorBlock(Block):
             },
             icon="📊",
             color="#10B981",
+            port_types={"response": "text", "task_type": "text", "quality": "text", "passed": "text"},
         )
 
 
@@ -225,4 +226,5 @@ class DecomposerBlock(Block):
             },
             icon="🔪",
             color="#F97316",
+            port_types={"message": "text", "task_type": "text", "subtasks": "dict", "current_index": "any"},
         )

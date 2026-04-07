@@ -158,6 +158,7 @@ class ChatWebUIBlock(Block):
             },
             icon="💬",
             color="#7C3AED",
+            port_types={"response": "text", "system_prompt": "text", "message": "text", "conversation_history": "messages"},
         )
 
     # ── server bootstrap ──────────────────────────────────────────────
@@ -346,6 +347,7 @@ class CLIOperatorBlock(Block):
             },
             icon="🖥️",
             color="#1E293B",
+            port_types={"response": "text", "system_prompt": "text", "message": "text", "command": "command"},
         )
 
     # ── helpers ───────────────────────────────────────────────────────

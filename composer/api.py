@@ -11,6 +11,7 @@ Endpoints:
 """
 import sys, os, json, time, traceback
 from pathlib import Path
+from typing import Optional
 
 # Ensure project root is on sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -59,6 +60,7 @@ def list_blocks():
                     "config_schema": meta.config_schema,
                     "icon": meta.icon,
                     "color": meta.color,
+                    "port_types": meta.port_types or {},
                 },
             })
         except Exception as e:
@@ -150,10 +152,49 @@ def _validate(topo: dict) -> list:
                 "blockId": b["id"],
             })
 
+    # Port type compatibility
+    for j in joints:
+        src_id   = j.get("source", "")
+        tgt_id   = j.get("target", "")
+        src_port = j.get("sourcePort", "")
+        tgt_port = j.get("targetPort", "")
+        if src_id not in block_ids or tgt_id not in block_ids:
+            continue
+        src_ptype = _get_port_type(block_types.get(src_id, ""), src_port, known_types)
+        tgt_ptype = _get_port_type(block_types.get(tgt_id, ""), tgt_port, known_types)
+        if src_ptype and tgt_ptype:
+            from blocks.base import PORT_COMPATIBILITY
+            if tgt_ptype not in PORT_COMPATIBILITY.get(src_ptype, set()):
+                diags.append({
+                    "severity": "warning",
+                    "message": f"Port type mismatch: {src_port} ({src_ptype}) → {tgt_port} ({tgt_ptype})",
+                    "blockId": src_id,
+                    "suggestion": f"Source outputs '{src_ptype}' but target expects '{tgt_ptype}'.",
+                })
+
     if not diags:
         diags.append({"severity": "ok", "message": "Topology is valid."})
 
     return diags
+
+
+def _get_port_type(block_type: str, port_name: str, known: set) -> Optional[str]:
+    """Return the port type string for a given block type and port name, or None."""
+    if not block_type or block_type not in known or not port_name:
+        return None
+    try:
+        cls = BlockRegistry.get(block_type)
+        inst = cls.__new__(cls)
+        inst.block_id = "__check__"
+        inst.config = {}
+        inst.inputs = {}
+        inst.outputs = {}
+        inst.state = {}
+        inst.metrics = {}
+        port_types = getattr(inst.metadata(), "port_types", None) or {}
+        return port_types.get(port_name)
+    except Exception:
+        return None
 
 
 def _is_category(block_type: str, category: str, known: set) -> bool:

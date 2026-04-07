@@ -264,6 +264,7 @@ class BrowserControlBlock(Block):
             },
             icon="🌐",
             color="#0EA5E9",
+            port_types={"action": "text", "url": "text", "selector": "text", "text": "text", "script": "text", "result": "dict", "html": "text", "screenshot": "image"},
         )
 
 
@@ -407,6 +408,7 @@ class BrowserLoginBlock(BrowserControlBlock):
             },
             icon="🔐",
             color="#EF4444",
+            port_types={"action": "text", "site_config": "dict", "credentials": "dict", "session_name": "text", "logged_in": "text", "url": "text"},
         )
 
 

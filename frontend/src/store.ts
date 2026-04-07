@@ -79,6 +79,11 @@ interface AppState {
   runningBlockIds: Set<string>;
   setRunningBlock: (id: string, running: boolean) => void;
 
+  // Block runtime metrics (populated from block_end SSE events)
+  blockMetrics: Record<string, { avg_latency_ms: number; success_rate: number; calls: number }>;
+  setBlockMetrics: (id: string, m: { avg_latency_ms: number; success_rate: number; calls: number }) => void;
+  clearBlockMetrics: () => void;
+
   // Guide wizard
   showGuide: boolean;
   toggleGuide: () => void;
@@ -260,6 +265,12 @@ export const useStore = create<AppState>((set, get) => ({
     running ? next.add(id) : next.delete(id);
     set({ runningBlockIds: next });
   },
+
+  /* ── Block metrics — populated from block_end SSE events ─────────────── */
+  blockMetrics: {},
+  setBlockMetrics: (id, m) =>
+    set({ blockMetrics: { ...get().blockMetrics, [id]: m } }),
+  clearBlockMetrics: () => set({ blockMetrics: {} }),
 
   /* ── Guide wizard ──────────────────────────────────────────────────── */
   showGuide: false,

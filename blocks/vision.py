@@ -135,6 +135,7 @@ class ScreenCaptureBlock(Block):
             config_schema={},
             icon="📸",
             color="#EC4899",
+            port_types={"action": "text", "region": "any", "window_title": "text", "output_path": "text", "monitor_index": "any", "image_path": "text", "base64_data": "image", "width": "any", "height": "any"},
         )
 
 
@@ -240,6 +241,7 @@ class VisionAnalysisBlock(Block):
             },
             icon="👁️",
             color="#F97316",
+            port_types={"image_path": "text", "base64_data": "image", "action": "text", "prompt": "text", "analysis": "text", "goal_achieved": "text"},
         )
 
 
@@ -363,4 +365,5 @@ action_type options:
             },
             icon="🤖",
             color="#7C3AED",
+            port_types={"goal": "text", "max_steps": "any", "llm_config": "dict", "completed": "text", "steps_taken": "any", "action_log": "text", "final_screenshot": "text"},
         )

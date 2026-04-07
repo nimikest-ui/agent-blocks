@@ -135,4 +135,5 @@ class TaskClassifierBlock(Block):
             },
             icon="🏷️",
             color="#F59E0B",
+            port_types={"message": "text", "task_type": "text"},
         )

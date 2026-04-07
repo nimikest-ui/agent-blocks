@@ -151,4 +151,5 @@ class SmartRouterBlock(Block):
             },
             icon="🔀",
             color="#8B5CF6",
+            port_types={"message": "text", "task_type": "text", "system_prompt": "text", "behavior": "text", "chosen_provider": "text", "messages": "messages"},
         )

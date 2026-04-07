@@ -104,7 +104,8 @@ class OpenAIProviderBlock(Block):
                 "max_tokens": {"type": "integer", "default": 4000}
             },
             icon="🤖",
-            color="#10A37F"
+            color="#10A37F",
+            port_types={"messages": "messages", "stream": "any", "response": "text"},
         )
 
 
@@ -184,7 +185,8 @@ class AnthropicProviderBlock(Block):
                 "max_tokens": {"type": "integer", "default": 4000}
             },
             icon="🧠",
-            color="#191919"
+            color="#191919",
+            port_types={"messages": "messages", "system_prompt": "text", "response": "text"},
         )
 
 
@@ -258,7 +260,8 @@ class LiteLLMProviderBlock(Block):
                 "api_key": {"type": "string", "required": False}
             },
             icon="🌐",
-            color="#FF6B6B"
+            color="#FF6B6B",
+            port_types={"messages": "messages", "response": "text"},
         )
 
 
@@ -336,6 +339,7 @@ class OllamaProviderBlock(Block):
             },
             icon="🦙",
             color="#8B5CF6",
+            port_types={"messages": "messages", "message": "text", "system_prompt": "text", "response": "text"},
         )
 
 
@@ -438,6 +442,7 @@ class XAIGrokProviderBlock(Block):
             },
             icon="⚡",
             color="#1DA1F2",
+            port_types={"messages": "messages", "message": "text", "system_prompt": "text", "response": "text"},
         )
 
 
@@ -534,6 +539,7 @@ class OpenRouterProviderBlock(Block):
             },
             icon="🌐",
             color="#FF6B6B",
+            port_types={"messages": "messages", "message": "text", "system_prompt": "text", "response": "text"},
         )
 
 
@@ -699,4 +705,5 @@ class CopilotCLIProviderBlock(Block):
             },
             icon="🐙",
             color="#24292e",
+            port_types={"messages": "messages", "message": "text", "system_prompt": "text", "response": "text"},
         )

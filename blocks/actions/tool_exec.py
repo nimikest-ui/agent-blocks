@@ -199,4 +199,5 @@ class ToolExecutorBlock(Block):
             },
             icon="⚙️",
             color="#EF4444",
+            port_types={"response": "text", "command": "command", "stdout": "text", "stderr": "text", "returncode": "any"},
         )

@@ -274,6 +274,7 @@ class GitHubToolBlock(Block):
             },
             icon="🐙",
             color="#24292F",
+            port_types={"action": "text", "owner": "text", "repo": "text", "query": "text", "path": "text", "branch": "text", "result": "dict"},
         )
 
 
@@ -391,4 +392,5 @@ class TopReposBlock(Block):
             },
             icon="⭐",
             color="#F59E0B",
+            port_types={"action": "text", "category": "text", "query": "text", "target_path": "text", "repos": "dict", "results": "dict"},
         )

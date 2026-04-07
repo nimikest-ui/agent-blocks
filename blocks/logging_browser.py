@@ -412,4 +412,5 @@ class BrowserLoggerBlock(Block):
             },
             icon="📋",
             color="#10B981",
+            port_types={"action": "text", "session_id": "text", "playwright_page": "any", "browser_block": "any", "report_path": "text", "har_path": "text"},
         )

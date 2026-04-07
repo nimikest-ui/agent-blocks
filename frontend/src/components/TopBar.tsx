@@ -53,6 +53,8 @@ export default function TopBar() {
     setActiveBlueprint,
     addTerminalLine,
     setRunningBlock,
+    setBlockMetrics,
+    clearBlockMetrics,
     catalog,
     nodes,
     backendConnected,
@@ -198,6 +200,7 @@ export default function TopBar() {
     }
     setIsRunning(true);
     setRunError(false);
+    clearBlockMetrics();
     addTerminalLine({ timestamp: Date.now(), level: 'info', message: `▶ Running topology "${topoName}"...` });
     if (!showTerminal) toggleTerminal();
 
@@ -209,7 +212,9 @@ export default function TopBar() {
           addTerminalLine({ timestamp: Date.now(), level: 'block', blockId: evt.data.blockId as string, message: `⏳ ${evt.data.blockId} started` });
         } else if (evt.type === 'block_end') {
           setRunningBlock(evt.data.blockId as string, false);
-          addTerminalLine({ timestamp: Date.now(), level: 'success', blockId: evt.data.blockId as string, message: `✓ ${evt.data.blockId} done` });
+          const m = evt.data.metrics as { avg_latency_ms: number; success_rate: number; calls: number } | undefined;
+          if (m) setBlockMetrics(evt.data.blockId as string, m);
+          addTerminalLine({ timestamp: Date.now(), level: 'success', blockId: evt.data.blockId as string, message: `✓ ${evt.data.blockId} done · ${m ? `${m.avg_latency_ms}ms · ${Math.round(m.success_rate * 100)}%` : ''}` });
         } else if (evt.type === 'block_error') {
           setRunningBlock(evt.data.blockId as string, false);
           addTerminalLine({ timestamp: Date.now(), level: 'error', blockId: evt.data.blockId as string, message: `✗ ${evt.data.blockId}: ${evt.data.error}` });
@@ -229,7 +234,7 @@ export default function TopBar() {
         addTerminalLine({ timestamp: Date.now(), level: 'error', message: `Execution error: ${err}` });
       },
     );
-  }, [topoName, exportTopology, showTerminal, toggleTerminal, addTerminalLine, setRunningBlock]);
+  }, [topoName, exportTopology, showTerminal, toggleTerminal, addTerminalLine, setRunningBlock, setBlockMetrics, clearBlockMetrics]);
 
   /* ── Derived states ──────────────────────────────────────────────── */
   const hasBlocks = nodes.length > 0;

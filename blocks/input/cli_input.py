@@ -91,4 +91,5 @@ class CLIInputBlock(Block):
             },
             icon="⌨️",
             color="#1E293B",
+            port_types={"message": "text"},
         )

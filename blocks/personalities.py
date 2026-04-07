@@ -49,7 +49,8 @@ class PersonalityBlock(Block):
                 "temperature": {"type": "number", "default": 0.7}
             },
             icon="🎭",
-            color="#9B59B6"
+            color="#9B59B6",
+            port_types={"message": "text", "prompt": "text", "behavior": "dict"},
         )
     
     def get_description(self) -> str:

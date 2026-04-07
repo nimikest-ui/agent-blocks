@@ -15,7 +15,9 @@ function BlockNode({ id, data, selected }: NodeProps) {
   const meta = d.meta;
   const runningBlockIds = useStore((s) => s.runningBlockIds);
   const removeBlock = useStore((s) => s.removeBlock);
+  const blockMetrics = useStore((s) => s.blockMetrics);
   const isRunning = runningBlockIds.has(id);
+  const metrics = blockMetrics[id];
 
   const handleContextMenu = useCallback(
     (e: React.MouseEvent) => {
@@ -91,6 +93,17 @@ function BlockNode({ id, data, selected }: NodeProps) {
       >
         {meta.category}
       </div>
+
+      {/* Metrics badge — shown after first execution */}
+      {metrics && (
+        <div
+          className="px-2 py-0.5 text-center text-[9px] border-t border-terminal-border font-mono"
+          style={{ color: metrics.success_rate >= 1 ? 'var(--color-phosphor-dim)' : 'var(--color-amber)' }}
+          title={`${metrics.calls} call${metrics.calls !== 1 ? 's' : ''}`}
+        >
+          {metrics.avg_latency_ms}ms · {metrics.success_rate >= 1 ? '✓' : '⚠'}{Math.round(metrics.success_rate * 100)}%
+        </div>
+      )}
 
       {/* Output handles */}
       {meta.output_ports.map((port, i) => (

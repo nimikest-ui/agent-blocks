@@ -25,6 +25,9 @@ pytest>=7.4.0                    # Testing framework
 black>=23.0.0                    # Code formatter
 pylint>=3.0.0                    # Linter
 
+# Safe expression evaluation (SWITCH joint conditions)
+simpleeval>=0.9.12               # Sandboxed eval() replacement
+
 # Additional useful packages
 python-dotenv>=1.0.0             # Environment variables
 pydantic>=2.0.0                  # Data validation (if using structured output)

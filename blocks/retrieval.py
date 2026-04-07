@@ -95,6 +95,7 @@ class RAGBlock(Block):
             },
             icon="📚",
             color="#6366F1",
+            port_types={"query": "text", "documents": "dict", "action": "text", "context": "text", "chunks": "dict", "sources": "dict"},
         )
 
 
@@ -196,6 +197,7 @@ class KAGBlock(Block):
             },
             icon="🕸️",
             color="#F59E0B",
+            port_types={"action": "text", "subject": "text", "predicate": "text", "object": "text", "entity": "text", "context": "text", "triples": "dict", "neighbors": "dict"},
         )
 
 
@@ -310,6 +312,7 @@ class FlowRAGBlock(Block):
             },
             icon="🌊",
             color="#06B6D4",
+            port_types={"complex_query": "text", "collection_name": "text", "top_k": "any", "context": "text", "chunks": "dict", "retrieval_trace": "dict"},
         )
 
 
@@ -402,4 +405,5 @@ class HybridSearchBlock(Block):
             },
             icon="🔀",
             color="#8B5CF6",
+            port_types={"query": "text", "documents_list": "dict", "top_k": "any", "results": "dict", "context": "text"},
         )

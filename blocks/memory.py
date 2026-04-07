@@ -119,7 +119,8 @@ class ChromaMemoryBlock(Block):
                 "collection_name": {"type": "string", "default": "agent_memory"}
             },
             icon="💾",
-            color="#6366F1"
+            color="#6366F1",
+            port_types={"action": "text", "document": "text", "query": "text", "metadata": "dict", "result": "dict"},
         )
 
 
@@ -270,7 +271,8 @@ class SQLiteMemoryBlock(Block):
                 "database_path": {"type": "string", "default": "./agent_memory.db"}
             },
             icon="🗄️",
-            color="#3B82F6"
+            color="#3B82F6",
+            port_types={"action": "text", "user_input": "text", "agent_response": "text", "task_type": "text", "result": "dict"},
         )
 
 
@@ -388,7 +390,8 @@ class RedisMemoryBlock(Block):
                 "db": {"type": "integer", "default": 0}
             },
             icon="⚡",
-            color="#DC2626"
+            color="#DC2626",
+            port_types={"action": "text", "key": "text", "value": "any", "ttl": "any", "result": "dict"},
         )
 
 
@@ -462,5 +465,6 @@ class InMemoryBlock(Block):
             output_ports=["result"],
             config_schema={},
             icon="🧠",
-            color="#8B5CF6"
+            color="#8B5CF6",
+            port_types={"action": "text", "key": "text", "value": "any", "result": "dict"},
         )

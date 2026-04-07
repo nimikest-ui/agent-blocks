@@ -93,4 +93,5 @@ class ShellExecBlock(Block):
             },
             icon="💻",
             color="#64748B",
+            port_types={"command": "command", "stdout": "text", "stderr": "text", "returncode": "any"},
         )

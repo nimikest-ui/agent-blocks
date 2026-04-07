@@ -13,6 +13,7 @@ export interface BlockMetadata {
   config_schema: Record<string, ConfigField>;
   icon: string;           // emoji
   color: string;          // hex
+  port_types?: Record<string, string>;  // port_name → PORT_TYPES constant
 }
 
 export interface ConfigField {
