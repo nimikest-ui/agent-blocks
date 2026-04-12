@@ -77,7 +77,7 @@ class SmartRouterBlock(Block):
             return default
 
         min_samples = self.config.get("min_samples", 3)
-        providers = self.config.get("providers", list(_DEFAULT_ROUTING.values()))
+        providers = self.config.get("providers", list(dict.fromkeys(_DEFAULT_ROUTING.values())))
 
         # Pick provider with highest average score for this task_type (if enough data)
         best_provider = default

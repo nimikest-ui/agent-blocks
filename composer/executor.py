@@ -98,11 +98,13 @@ def execute_topology(topo: dict) -> Generator[dict, None, None]:
         yield {"type": "block_start", "data": {"blockId": bid}, "timestamp": time.time()}
         inputs = dict(data_bus.get(bid, {}))
 
-        # Retry wrapper
+        # Retry wrapper — call process() directly so exceptions propagate
+        # (block.execute() swallows all exceptions internally)
         result: Optional[BlockResult] = None
+        t0 = time.time()
         for attempt in range(max(1, max_retries)):
             try:
-                result = block.execute(inputs)
+                result = block.process(inputs)
                 break
             except Exception as e:
                 if attempt < max_retries - 1:
@@ -110,6 +112,18 @@ def execute_topology(topo: dict) -> Generator[dict, None, None]:
                     time.sleep(retry_delay)
                 else:
                     result = BlockResult(success=False, data={}, error=str(e))
+
+        # Update block metrics (mirroring Block.execute() bookkeeping)
+        elapsed = time.time() - t0
+        block.metrics["calls"] += 1
+        if result and result.success:
+            block.metrics["successes"] += 1
+        else:
+            block.metrics["failures"] += 1
+        n = block.metrics["calls"]
+        block.metrics["avg_latency"] = (
+            (block.metrics["avg_latency"] * (n - 1) + elapsed) / n
+        )
 
         if result is None:
             result = BlockResult(success=False, data={}, error="No result produced")

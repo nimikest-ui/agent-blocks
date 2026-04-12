@@ -59,7 +59,7 @@ class BlockResult:
     """Standardized output from any block"""
     success: bool
     data: Dict[str, Any]
-    metadata: Dict[str, Any] = None
+    metadata: Optional[Dict[str, Any]] = None
     error: Optional[str] = None
     
     def to_dict(self):

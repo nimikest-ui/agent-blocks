@@ -323,8 +323,11 @@ class BrowserLoggerBlock(Block):
                              "content": {"size": r.get("body_size",0), "mimeType": ""}},
                 "timings": {"send": 0, "wait": r.get("duration_ms",0), "receive": 0},
             })
+        session_started = dict(session_row or {}).get("started_at", self._now())
         har = {"log": {"version": "1.2", "creator": {"name": "agent-blocks", "version": "1.0"},
-                        "pages": [{"id": sid, "title": dict(session_row or {}).get("goal","")}],
+                        "pages": [{"id": sid, "title": dict(session_row or {}).get("goal",""),
+                                   "startedDateTime": session_started,
+                                   "pageTimings": {"onLoad": -1}}],
                         "entries": entries}}
         with open(out_path, "w") as f:
             json.dump(har, f, indent=2, default=str)

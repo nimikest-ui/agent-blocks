@@ -160,7 +160,7 @@ class AnthropicProviderBlock(Block):
                     "provider": "anthropic"
                 },
                 metadata={
-                    "tokens_used": response.usage.total_tokens
+                    "tokens_used": response.usage.input_tokens + response.usage.output_tokens
                 }
             )
         

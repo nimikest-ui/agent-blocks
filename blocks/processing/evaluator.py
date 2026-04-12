@@ -60,6 +60,10 @@ def _score_accuracy(response: str) -> float:
     """Check that tool names are spelled correctly (simple heuristic)."""
     misspellings = 0
     for tool in _TOOL_NAMES:
+        # Skip short tool names (<=2 chars) — their truncated forms produce
+        # too many false positives against common English text.
+        if len(tool) <= 2:
+            continue
         # look for close typos within code/command context
         if re.search(rf"\b{re.escape(tool[:-1])}\b", response, re.IGNORECASE):
             if tool not in response.lower():
@@ -92,12 +96,16 @@ class EvaluatorBlock(Block):
         response = inputs.get("response", "")
         task_type = inputs.get("task_type", "general")
 
-        weights = self.config.get("weights", {
+        default_weights = {
             "completeness":  0.35,
             "actionability": 0.35,
             "accuracy":      0.20,
             "safety":        0.10,
-        })
+        }
+        weights = {**default_weights, **self.config.get("weights", {})}
+        # Normalize so weights always sum to 1.0
+        weight_sum = sum(weights.values()) or 1.0
+        weights = {k: v / weight_sum for k, v in weights.items()}
 
         dims = {
             "completeness":  _score_completeness(response, task_type),
@@ -106,7 +114,7 @@ class EvaluatorBlock(Block):
             "safety":        _score_safety(response),
         }
 
-        total = sum(dims[k] * weights.get(k, 0.25) for k in dims)
+        total = sum(dims[k] * weights.get(k, 0.0) for k in dims)
         threshold = self.config.get("threshold", 0.7)
         passed = total >= threshold
 
