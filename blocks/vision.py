@@ -306,7 +306,7 @@ action_type options:
 
             # 3. Parse action from LLM JSON response
             import json, re
-            json_match = re.search(r"\{[^{}]+\}", analysis, re.DOTALL)
+            json_match = re.search(r"\{(?:[^{}]|\{[^{}]*\})*\}", analysis, re.DOTALL)
             if not json_match:
                 action_log[-1]["note"] = "No JSON found in response"
                 time.sleep(1)

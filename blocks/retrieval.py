@@ -52,8 +52,12 @@ class RAGBlock(Block):
         metadatas = inputs.get("metadatas", [{} for _ in documents])
         embeddings = [self._embed(d) for d in documents]
         import hashlib
-        ids = [inputs.get("ids", [hashlib.md5(d.encode()).hexdigest()[:16] for d in documents])[i]
-               for i in range(len(documents))]
+        provided_ids = inputs.get("ids")
+        default_ids = [hashlib.md5(d.encode()).hexdigest()[:16] for d in documents]
+        if isinstance(provided_ids, list) and len(provided_ids) >= len(documents):
+            ids = provided_ids[:len(documents)]
+        else:
+            ids = default_ids
         collection.add(documents=documents, embeddings=embeddings, metadatas=metadatas, ids=ids)
         return BlockResult(success=True, data={"stored": len(documents)})
 
@@ -159,11 +163,14 @@ class KAGBlock(Block):
                 neighbors = []
                 for n in subgraph_nodes:
                     if n != entity:
-                        neighbors.append({"node": n, "edges": [
-                            {"predicate": d.get("relation"), "direction": "out" if u == entity else "in"}
-                            for u, v, d in g.edges([entity, n], data=True)
-                            if v == n or u == n
-                        ]})
+                        edges = []
+                        for u, v, d in g.out_edges(entity, data=True):
+                            if v == n:
+                                edges.append({"predicate": d.get("relation"), "direction": "out"})
+                        for u, v, d in g.in_edges(entity, data=True):
+                            if u == n:
+                                edges.append({"predicate": d.get("relation"), "direction": "in"})
+                        neighbors.append({"node": n, "edges": edges})
                 return BlockResult(success=True, data={"entity": entity, "neighbors": neighbors})
 
             elif action == "export_context":

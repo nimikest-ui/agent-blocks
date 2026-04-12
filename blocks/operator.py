@@ -122,10 +122,10 @@ class ChatWebUIBlock(Block):
         system_greeting(str)   – First message shown on connect
     """
 
-    # ── internal state ────────────────────────────────────────────────
+    # ── internal state (instance-level; see __init__) ────────────────
     _server_thread: Optional[threading.Thread] = None
-    _pending_messages: List[Dict[str, Any]] = []
-    _conversation: List[Dict[str, Any]] = []
+    _pending_messages: Optional[List[Dict[str, Any]]] = None
+    _conversation: Optional[List[Dict[str, Any]]] = None
 
     def __init__(self, block_id: str, config: Dict[str, Any] = None):
         super().__init__(block_id, config)

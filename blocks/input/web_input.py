@@ -114,4 +114,6 @@ class WebInputBlock(Block):
                 "timeout": {"type": "integer", "default": 60},
             },
             icon="🌐",
-            color="#0EA5E9",            port_types={"message": "text"},        )
+            color="#0EA5E9",
+            port_types={"message": "text"},
+        )
