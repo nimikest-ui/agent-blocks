@@ -54,7 +54,7 @@ class RAGBlock(Block):
         import hashlib
         provided_ids = inputs.get("ids")
         default_ids = [hashlib.md5(d.encode()).hexdigest()[:16] for d in documents]
-        if provided_ids and len(provided_ids) >= len(documents):
+        if isinstance(provided_ids, list) and len(provided_ids) >= len(documents):
             ids = provided_ids[:len(documents)]
         else:
             ids = default_ids
