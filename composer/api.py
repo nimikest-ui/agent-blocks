@@ -9,9 +9,9 @@ Endpoints:
   GET  /api/topology/list       → list saved topologies
   GET  /api/topology/<name>     → load a saved topology
 """
-import sys, os, json, time, traceback
+import sys, os, json, time, traceback, subprocess
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Dict
 
 # Ensure project root is on sys.path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -117,15 +117,20 @@ def _validate(topo: dict) -> list:
 
     # Check joint references
     for j in joints:
+        jid = j.get("id", "")
         if j.get("source") not in block_ids:
             diags.append({
                 "severity": "error",
                 "message": f'Joint references unknown source "{j.get("source")}"',
+                "jointId": jid,
+                "fix": "remove_joint",
             })
         if j.get("target") not in block_ids:
             diags.append({
                 "severity": "error",
                 "message": f'Joint references unknown target "{j.get("target")}"',
+                "jointId": jid,
+                "fix": "remove_joint",
             })
 
     # Check for input block
@@ -139,6 +144,19 @@ def _validate(topo: dict) -> list:
             "suggestion": "Add CLIInputBlock or WebInputBlock.",
         })
 
+    # Duplicate block IDs
+    block_id_list = [b["id"] for b in blocks]
+    seen_ids: Dict[str, int] = {}
+    for bid in block_id_list:
+        seen_ids[bid] = seen_ids.get(bid, 0) + 1
+    for bid, count in seen_ids.items():
+        if count > 1:
+            diags.append({
+                "severity": "error",
+                "message": f'Duplicate block ID: "{bid}" appears {count} times',
+                "blockId": bid,
+            })
+
     # Orphans
     connected = set()
     for j in joints:
@@ -150,7 +168,92 @@ def _validate(topo: dict) -> list:
                 "severity": "warning",
                 "message": "Orphan block with no connections",
                 "blockId": b["id"],
+                "fix": "remove_block",
             })
+
+    # Dead ends — blocks with no outgoing joints that aren't output/memory/retrieval
+    has_outgoing = {j.get("source") for j in joints if j.get("source")}
+    dead_end_exempt = {"output", "memory", "retrieval"}
+    for b in blocks:
+        if b["id"] in connected and b["id"] not in has_outgoing:
+            cat = _get_category(b["type"], known_types)
+            if cat not in dead_end_exempt:
+                diags.append({
+                    "severity": "info",
+                    "message": "Block has no outgoing connections",
+                    "blockId": b["id"],
+                    "suggestion": "This block's output goes nowhere. Connect it or mark it as an endpoint.",
+                })
+
+    # Cycle detection (DFS) — LOOP joints are exempt
+    # Build adjacency with joint IDs so we can identify the back-edge
+    adj_no_loop: Dict[str, list] = {b["id"]: [] for b in blocks}
+    edge_lookup: Dict[str, str] = {}  # "src->tgt" -> joint id
+    for j in joints:
+        src, tgt = j.get("source", ""), j.get("target", "")
+        jtype = (j.get("jointType") or j.get("type", "pipe")).lower()
+        if src in adj_no_loop and tgt in block_ids and jtype != "loop":
+            adj_no_loop[src].append(tgt)
+            edge_lookup[f"{src}->{tgt}"] = j.get("id", "")
+
+    visited_dfs: set = set()
+    rec_stack: set = set()
+    cycle_edges: list = []  # collect (src, tgt) back-edges
+
+    def _find_cycles(node: str) -> None:
+        visited_dfs.add(node)
+        rec_stack.add(node)
+        for neighbor in adj_no_loop.get(node, []):
+            if neighbor not in visited_dfs:
+                _find_cycles(neighbor)
+            elif neighbor in rec_stack:
+                cycle_edges.append((node, neighbor))
+        rec_stack.discard(node)
+
+    for bid in adj_no_loop:
+        if bid not in visited_dfs:
+            _find_cycles(bid)
+
+    for src, tgt in cycle_edges:
+        jid = edge_lookup.get(f"{src}->{tgt}", "")
+        diags.append({
+            "severity": "error",
+            "message": f"Cycle: {src} → {tgt} (not a LOOP joint)",
+            "jointId": jid,
+            "blockId": src,
+            "suggestion": "Convert to a LOOP joint for intentional loops, or remove the pipe.",
+            "fix": "make_loop",
+        })
+
+    # Missing required config fields
+    for b in blocks:
+        btype = b["type"]
+        if btype not in known_types:
+            continue
+        try:
+            cls = BlockRegistry.get(btype)
+            inst = cls.__new__(cls)
+            inst.block_id = "__check__"
+            inst.config = {}
+            inst.inputs = {}
+            inst.outputs = {}
+            inst.state = {}
+            inst.metrics = {}
+            schema = inst.metadata().config_schema
+            user_config = b.get("config", {})
+            for key, field_def in schema.items():
+                if isinstance(field_def, dict) and field_def.get("required"):
+                    val = user_config.get(key)
+                    if val is None or val == "":
+                        diags.append({
+                            "severity": "warning",
+                            "message": f'Missing required config "{key}"',
+                            "blockId": b["id"],
+                            "suggestion": f'Set a value for "{key}" in the config panel.',
+                            "fix": "focus_config",
+                        })
+        except Exception:
+            pass
 
     # Port type compatibility
     for j in joints:
@@ -165,11 +268,14 @@ def _validate(topo: dict) -> list:
         if src_ptype and tgt_ptype:
             from blocks.base import PORT_COMPATIBILITY
             if tgt_ptype not in PORT_COMPATIBILITY.get(src_ptype, set()):
+                jid = j.get("id", "")
                 diags.append({
                     "severity": "warning",
                     "message": f"Port type mismatch: {src_port} ({src_ptype}) → {tgt_port} ({tgt_ptype})",
                     "blockId": src_id,
+                    "jointId": jid,
                     "suggestion": f"Source outputs '{src_ptype}' but target expects '{tgt_ptype}'.",
+                    "fix": "remove_joint",
                 })
 
     if not diags:
@@ -198,8 +304,12 @@ def _get_port_type(block_type: str, port_name: str, known: set) -> Optional[str]
 
 
 def _is_category(block_type: str, category: str, known: set) -> bool:
+    return _get_category(block_type, known) == category
+
+
+def _get_category(block_type: str, known: set) -> str:
     if block_type not in known:
-        return False
+        return ""
     try:
         cls = BlockRegistry.get(block_type)
         inst = cls.__new__(cls)
@@ -209,9 +319,9 @@ def _is_category(block_type: str, category: str, known: set) -> bool:
         inst.outputs = {}
         inst.state = {}
         inst.metrics = {}
-        return inst.metadata().category == category
+        return inst.metadata().category
     except Exception:
-        return False
+        return ""
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -231,6 +341,110 @@ def run_topology():
         yield f"data: {json.dumps({'type': 'done', 'data': {}})}\n\n"
 
     return Response(generate(), mimetype="text/event-stream")
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# POST /api/topology/run-terminal — save YAML and spawn a new terminal
+# ═══════════════════════════════════════════════════════════════════════════
+@app.route("/api/topology/run-terminal", methods=["POST"])
+def run_topology_terminal():
+    topo = request.get_json(force=True)
+    name = topo.get("name", "untitled")
+    safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)
+    path = TOPOLOGIES_DIR / f"{safe_name}.yaml"
+
+    # Kill any previous run of this topology (same script name)
+    subprocess.run(["pkill", "-f", f"run_{safe_name}.py"], capture_output=True)
+
+    # Kill anything holding the ChatWebUI port
+    chat_port = None
+    for b in topo.get("blocks", []):
+        if b.get("type") == "ChatWebUIBlock":
+            chat_port = b.get("config", {}).get("port", 7860)
+            break
+    if chat_port:
+        subprocess.run(f"lsof -ti:{chat_port} | xargs kill -9 2>/dev/null || true",
+                       shell=True, capture_output=True)
+
+    import time as _time
+    _time.sleep(0.5)
+
+    # Save the topology YAML
+    with open(path, "w") as f:
+        yaml.dump(topo, f, default_flow_style=False, allow_unicode=True, width=120)
+
+    # Compile a fresh Python runner script from the current topology
+    from composer.compiler import compile_topology
+    script_path = PROJECT_ROOT / f"run_{safe_name}.py"
+    script_path.write_text(compile_topology(topo))
+
+    venv_python = PROJECT_ROOT / ".venv" / "bin" / "python"
+    if venv_python.exists():
+        # Verify the venv actually has our dependencies
+        check = subprocess.run([str(venv_python), "-c", "import flask"], capture_output=True)
+        python = str(venv_python) if check.returncode == 0 else sys.executable
+    else:
+        python = sys.executable
+
+    import os as _os
+    env = _os.environ.copy()
+
+    # Detect whether topology uses a CLI block (needs interactive terminal)
+    CLI_BLOCK_TYPES = {"CLIInputBlock", "CLIOperatorBlock"}
+    has_cli_block = any(b.get("type") in CLI_BLOCK_TYPES for b in topo.get("blocks", []))
+
+    if has_cli_block:
+        # CLI topology — must run in an interactive terminal with stdin/stdout
+        display = env.get("DISPLAY", "")
+        run_cmd = f"cd {PROJECT_ROOT} && {python} {script_path}; echo; echo '[Topology exited — press Enter to close]'; read"
+        launched = False
+        if display:
+            for term, args in [
+                ("qterminal", ["qterminal", "-e", "bash", "-c", run_cmd]),
+                ("gnome-terminal", ["gnome-terminal", "--", "bash", "-c", run_cmd]),
+                ("xterm", ["xterm", "-e", "bash", "-c", run_cmd]),
+            ]:
+                if subprocess.run(["which", term], capture_output=True).returncode == 0:
+                    proc = subprocess.Popen(args, start_new_session=True, env=env)
+                    launched = True
+                    break
+        if not launched:
+            # No GUI terminal — fall back to running in a tmux/screen session
+            if subprocess.run(["which", "tmux"], capture_output=True).returncode == 0:
+                proc = subprocess.Popen(
+                    ["tmux", "new-window", f"cd {PROJECT_ROOT} && {python} {script_path}"],
+                    start_new_session=True, env=env,
+                )
+                launched = True
+        if not launched:
+            return jsonify({"ok": False, "error": "CLI topology requires a terminal emulator (qterminal, gnome-terminal, xterm, or tmux). None found."}), 500
+        log_path = script_path  # no log file for interactive mode
+    else:
+        # Web UI / non-interactive topology — run as daemon, tail log
+        log_path = PROJECT_ROOT / f"run_{safe_name}.log"
+        with open(log_path, "w") as logf:
+            proc = subprocess.Popen(
+                [python, str(script_path)],
+                stdout=logf, stderr=logf,
+                start_new_session=True,
+                cwd=str(PROJECT_ROOT),
+                env=env,
+            )
+
+        # Try to open a terminal tailing the log (best-effort, non-blocking)
+        display = env.get("DISPLAY", "")
+        if display:
+            tail_cmd = f"tail -f {log_path}"
+            for term, args in [
+                ("qterminal", ["qterminal", "-e", "bash", "-c", tail_cmd]),
+                ("gnome-terminal", ["gnome-terminal", "--", "bash", "-c", tail_cmd]),
+                ("xterm", ["xterm", "-e", "bash", "-c", tail_cmd]),
+            ]:
+                if subprocess.run(["which", term], capture_output=True).returncode == 0:
+                    subprocess.Popen(args, start_new_session=True, env=env)
+                    break
+
+    return jsonify({"ok": True, "pid": proc.pid, "log": str(log_path), "script": str(script_path)})
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -332,5 +546,5 @@ def openrouter_models():
 
 # ═══════════════════════════════════════════════════════════════════════════
 if __name__ == "__main__":
-    print("🧱 Agent Blocks API — http://localhost:5000")
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    print("🧱 Agent Blocks API — http://localhost:1111")
+    app.run(host="0.0.0.0", port=1111, debug=False, threaded=True)

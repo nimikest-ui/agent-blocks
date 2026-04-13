@@ -5,6 +5,7 @@ import {
   EdgeLabelRenderer,
 } from '@xyflow/react';
 import type { JointType } from '../types';
+import { useStore } from '../store';
 
 const JOINT_COLORS: Record<JointType, string> = {
   pipe: '#00ff41',
@@ -16,12 +17,12 @@ const JOINT_COLORS: Record<JointType, string> = {
 };
 
 const JOINT_LABELS: Record<JointType, string> = {
-  pipe: '→',
+  pipe: '─',
   fork: '⑂',
   switch: '⎇',
   loop: '↻',
   buffer: '◉',
-  broadcast: '⫸',
+  broadcast: '≫',
 };
 
 export default function JointEdge(props: EdgeProps) {
@@ -38,7 +39,11 @@ export default function JointEdge(props: EdgeProps) {
   } = props;
 
   const jointType = ((data?.jointType as JointType) ?? 'pipe');
+  const focusJointId = useStore((s) => s.focusJointId);
+  const isFocused = focusJointId === id;
   const color = JOINT_COLORS[jointType];
+  const alertColor = '#ff3333';
+  const activeColor = isFocused ? alertColor : color;
   const label = JOINT_LABELS[jointType];
 
   const [edgePath, labelX, labelY] = getSmoothStepPath({
@@ -56,13 +61,31 @@ export default function JointEdge(props: EdgeProps) {
       <BaseEdge
         id={id}
         path={edgePath}
+        markerEnd={`url(#arrowhead-${id})`}
         style={{
-          stroke: color,
-          strokeWidth: selected ? 3 : 2,
-          strokeDasharray: jointType === 'broadcast' ? '6 3' : undefined,
-          filter: selected ? `drop-shadow(0 0 4px ${color})` : undefined,
+          stroke: activeColor,
+          strokeWidth: isFocused ? 4 : selected ? 3 : 2,
+          strokeDasharray: isFocused ? '8 4' : jointType === 'broadcast' ? '6 3' : undefined,
+          filter: isFocused
+            ? `drop-shadow(0 0 8px ${alertColor}) drop-shadow(0 0 16px ${alertColor}80)`
+            : selected
+              ? `drop-shadow(0 0 4px ${color})`
+              : undefined,
+          animation: isFocused ? 'joint-alert-pulse 0.6s ease-in-out infinite alternate' : undefined,
         }}
       />
+      <defs>
+        <marker
+          id={`arrowhead-${id}`}
+          markerWidth="8"
+          markerHeight="8"
+          refX="6"
+          refY="3"
+          orient="auto"
+        >
+          <path d="M0,0 L0,6 L8,3 z" fill={activeColor} />
+        </marker>
+      </defs>
       {/* Label badge */}
       <EdgeLabelRenderer>
         <div
@@ -71,8 +94,8 @@ export default function JointEdge(props: EdgeProps) {
             transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
             pointerEvents: 'all',
             background: '#0a0a0a',
-            color,
-            borderColor: color + '66',
+            color: activeColor,
+            borderColor: activeColor + '66',
             fontSize: '10px',
             width: '20px',
             height: '20px',

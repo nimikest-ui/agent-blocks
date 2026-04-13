@@ -23,6 +23,8 @@ export interface ConfigField {
   examples?: unknown[];
   enum?: unknown[];
   description?: string;
+  dynamic_source?: string;
+  [key: string]: unknown;
 }
 
 // Instance of a block placed on the canvas
@@ -66,11 +68,15 @@ export interface BlockCatalogEntry {
 // Diagnostics
 export type DiagSeverity = 'error' | 'warning' | 'info' | 'ok';
 
+export type DiagFixAction = 'remove_joint' | 'remove_block' | 'focus_config' | 'make_loop';
+
 export interface DiagMessage {
   severity: DiagSeverity;
   message: string;
   blockId?: string;
+  jointId?: string;
   suggestion?: string;
+  fix?: DiagFixAction;
 }
 
 // Blueprint template

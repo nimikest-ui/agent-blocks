@@ -96,3 +96,13 @@ export function runTopology(
 
   return () => ctrl.abort();
 }
+
+/* ── Spawn topology in a new terminal window ───────────────────────────── */
+export async function runTopologyInTerminal(topo: Topology): Promise<{ ok: boolean; pid?: number; log?: string; script?: string; error?: string }> {
+  const res = await fetch(`${BASE}/topology/run-terminal`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(topo),
+  });
+  return res.json();
+}

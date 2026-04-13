@@ -1,0 +1,58 @@
+author: agent-blocks
+blocks:
+- config:
+    error_on_empty: true
+    multiline: false
+    prompt: '> '
+  id: cliinputblock_1
+  position:
+    x: 100
+    y: 317.6333361120413
+  type: CLIInputBlock
+- config: {}
+  id: evaluatorblock_2
+  position:
+    x: 360
+    y: 310.6442151096046
+  type: EvaluatorBlock
+- config:
+    max_tokens: 2048
+    model: gpt-4o-mini
+    temperature: 0.7
+  id: openaiproviderblock_3
+  position:
+    x: 620
+    y: 261.74539106465545
+  type: OpenAIProviderBlock
+- config:
+    browser_type: chromium
+    headless: true
+  id: browserloginblock_4
+  position:
+    x: 880
+    y: 293.66440793509645
+  type: BrowserLoginBlock
+description: ''
+joints:
+- id: e-chaos-0
+  jointType: switch
+  source: cliinputblock_1
+  sourcePort: message
+  target: evaluatorblock_2
+  targetPort: task
+- id: e-chaos-1
+  jointType: pipe
+  source: evaluatorblock_2
+  sourcePort: score
+  target: openaiproviderblock_3
+  targetPort: prompt
+- id: e-chaos-2
+  jointType: pipe
+  source: openaiproviderblock_3
+  sourcePort: response
+  target: browserloginblock_4
+  targetPort: action
+name: red_phoenix
+settings: {}
+tags: []
+version: 1.0.0

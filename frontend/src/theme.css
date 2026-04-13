@@ -150,45 +150,144 @@ html, body, #root {
 
 /* ── Block Node ────────────────────────────────────────────────────────── */
 .block-node {
-  background: var(--color-terminal-panel);
-  border: 1px solid var(--color-terminal-border);
-  border-radius: 5px;
-  min-width: 140px;
-  max-width: 190px;
+  background: #161616;
+  border: 1px solid #2a2a2a;
+  border-radius: 10px;
+  min-width: 260px;
+  max-width: 320px;
   font-family: var(--font-family-mono);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: box-shadow 0.15s, border-color 0.15s;
+  overflow: hidden;
 }
 .block-node:hover {
-  border-color: var(--color-phosphor-dim);
+  border-color: #3a3a3a;
 }
 .block-node.selected {
-  border-color: var(--color-phosphor);
-  box-shadow: 0 0 8px rgba(0, 255, 65, 0.3), inset 0 0 8px rgba(0, 255, 65, 0.05);
+  border-color: transparent;
 }
+.block-node.running .block-node-accent {
+  animation: accent-pulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes accent-pulse {
+  from { opacity: 0.7; }
+  to   { opacity: 1;   }
+}
+
+/* Colored accent bar at top */
+.block-node-accent {
+  height: 4px;
+  width: 100%;
+}
+
+/* Header */
 .block-node-header {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-bottom: 1px solid var(--color-terminal-border);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
+  gap: 10px;
+  padding: 12px 14px 8px;
 }
-.block-node-ports {
-  padding: 4px 10px;
+.block-node-icon {
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.block-node-title {
   display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 10px;
-  color: #777;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  flex: 1;
 }
-.block-node-ports .port-label {
-  color: var(--color-phosphor-dim);
+.block-node-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e8e8e8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.2px;
+}
+.block-node-id {
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.7;
+}
+.block-node-running-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-amber, #ffb300);
+  flex-shrink: 0;
+  animation: dot-blink 0.7s ease-in-out infinite alternate;
+}
+@keyframes dot-blink {
+  from { opacity: 0.4; } to { opacity: 1; }
 }
 
+/* Category + metrics */
+.block-node-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 14px 8px;
+  gap: 6px;
+}
+.block-node-category {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  border: 1px solid;
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+.block-node-metrics {
+  font-size: 10px;
+  font-family: var(--font-family-mono);
+}
+
+/* Port rows */
+.block-node-port-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 16px;
+  border-top: 1px solid #1f1f1f;
+  font-size: 11px;
+  min-height: 32px;
+}
+.block-node-port {
+  font-size: 11px;
+  font-family: var(--font-family-mono);
+  padding: 2px 7px;
+  border-radius: 4px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.block-node-port.in {
+  background: #1e1e1e;
+  color: #9a9a9a;
+  text-align: left;
+}
+.block-node-port.out {
+  background: #1a1a1a;
+  text-align: right;
+}
+.block-node-port-divider {
+  font-size: 10px;
+  color: #333;
+  flex-shrink: 0;
+}
+
+
 /* ── Ghost Blueprint ───────────────────────────────────────────────────── */
+@keyframes joint-alert-pulse {
+  from { opacity: 0.6; }
+  to   { opacity: 1;   }
+}
 .blueprint-ghost {
   opacity: 0.15;
   border: 2px dashed var(--color-phosphor-dim);

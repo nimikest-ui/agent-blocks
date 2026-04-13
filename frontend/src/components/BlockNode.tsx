@@ -29,20 +29,31 @@ function BlockNode({ id, data, selected }: NodeProps) {
     [id, meta.name, removeBlock],
   );
 
+  const handleSpread = Math.max(meta.input_ports.length, meta.output_ports.length);
+  // Port handles sit in the middle body section; we calculate positions
+  // relative to the full node height (accent=4 + header=52 + ports=36*n + footer)
+  const topOffset = 56; // px below top where port area starts
+  const portRowH = 32; // px per port row
+
   return (
     <div
-      className={`block-node ${selected ? 'selected' : ''}`}
+      className={`block-node ${selected ? 'selected' : ''} ${isRunning ? 'running' : ''}`}
       onContextMenu={handleContextMenu}
-      style={{
-        borderColor: selected ? meta.color : undefined,
-        boxShadow: isRunning
-          ? `0 0 12px ${meta.color}80, inset 0 0 8px ${meta.color}20`
-          : selected
-            ? `0 0 8px ${meta.color}40`
-            : undefined,
-      }}
+      style={
+        {
+          '--block-color': meta.color,
+          boxShadow: isRunning
+            ? `0 0 18px ${meta.color}60, 0 4px 24px ${meta.color}20`
+            : selected
+              ? `0 0 0 2px ${meta.color}, 0 4px 20px ${meta.color}30`
+              : undefined,
+        } as React.CSSProperties
+      }
     >
-      {/* Input handles */}
+      {/* Colored top accent bar */}
+      <div className="block-node-accent" style={{ background: meta.color }} />
+
+      {/* Input port handles — left side */}
       {meta.input_ports.map((port, i) => (
         <Handle
           key={`in-${port}`}
@@ -50,62 +61,67 @@ function BlockNode({ id, data, selected }: NodeProps) {
           position={Position.Left}
           id={port}
           style={{
-            top: `${((i + 1) / (meta.input_ports.length + 1)) * 100}%`,
-            background: selected ? meta.color : undefined,
+            top: topOffset + portRowH * i + portRowH / 2,
+            left: -6,
+            background: '#1a1a1a',
+            border: `2px solid ${meta.color}`,
+            width: 12,
+            height: 12,
+            borderRadius: 3,
           }}
-          title={port}
         />
       ))}
 
       {/* Header */}
-      <div className="block-node-header" style={{ color: meta.color }}>
-        <span>{meta.icon}</span>
-        <span className="truncate">{meta.name}</span>
+      <div className="block-node-header">
+        <span className="block-node-icon" style={{ color: meta.color }}>
+          {meta.icon}
+        </span>
+        <div className="block-node-title">
+          <span className="block-node-name">{meta.name}</span>
+          <span className="block-node-id" style={{ color: `${meta.color}88` }}>
+            {id}
+          </span>
+        </div>
         {isRunning && (
-          <span className="ml-auto animate-pulse text-amber">●</span>
+          <span className="block-node-running-dot" />
         )}
       </div>
 
-      {/* Ports preview */}
-      <div className="block-node-ports">
-        <div className="flex flex-col gap-0.5">
-          {meta.input_ports.slice(0, 3).map((p) => (
-            <span key={p} className="port-label">← {p}</span>
-          ))}
-          {meta.input_ports.length > 3 && (
-            <span className="text-terminal-muted">+{meta.input_ports.length - 3}</span>
-          )}
-        </div>
-        <div className="flex flex-col gap-0.5 text-right">
-          {meta.output_ports.slice(0, 3).map((p) => (
-            <span key={p} className="port-label">{p} →</span>
-          ))}
-          {meta.output_ports.length > 3 && (
-            <span className="text-terminal-muted">+{meta.output_ports.length - 3}</span>
-          )}
-        </div>
+      {/* Category + metrics row */}
+      <div className="block-node-meta">
+        <span className="block-node-category" style={{ borderColor: `${meta.color}55`, color: `${meta.color}cc` }}>
+          {meta.category}
+        </span>
+        {metrics && (
+          <span
+            className="block-node-metrics"
+            style={{ color: metrics.success_rate >= 1 ? '#5a5' : 'var(--color-amber)' }}
+            title={`${metrics.calls} call${metrics.calls !== 1 ? 's' : ''}`}
+          >
+            {metrics.avg_latency_ms}ms&nbsp;·&nbsp;{metrics.success_rate >= 1 ? '✓' : '⚠'}&thinsp;{Math.round(metrics.success_rate * 100)}%
+          </span>
+        )}
       </div>
 
-      {/* Category badge */}
-      <div
-        className="px-2 py-0.5 text-center text-[9px] uppercase tracking-widest border-t border-terminal-border"
-        style={{ color: `${meta.color}99` }}
-      >
-        {meta.category}
-      </div>
+      {/* Port rows */}
+      {Array.from({ length: handleSpread }).map((_, i) => {
+        const inPort = meta.input_ports[i];
+        const outPort = meta.output_ports[i];
+        return (
+          <div key={i} className="block-node-port-row">
+            <span className="block-node-port in" style={{ opacity: inPort ? 1 : 0 }}>
+              {inPort ?? ''}
+            </span>
+            <span className="block-node-port-divider">→</span>
+            <span className="block-node-port out" style={{ color: meta.color, opacity: outPort ? 1 : 0 }}>
+              {outPort ?? ''}
+            </span>
+          </div>
+        );
+      })}
 
-      {/* Metrics badge — shown after first execution */}
-      {metrics && (
-        <div
-          className="px-2 py-0.5 text-center text-[9px] border-t border-terminal-border font-mono"
-          style={{ color: metrics.success_rate >= 1 ? 'var(--color-phosphor-dim)' : 'var(--color-amber)' }}
-          title={`${metrics.calls} call${metrics.calls !== 1 ? 's' : ''}`}
-        >
-          {metrics.avg_latency_ms}ms · {metrics.success_rate >= 1 ? '✓' : '⚠'}{Math.round(metrics.success_rate * 100)}%
-        </div>
-      )}
-
-      {/* Output handles */}
+      {/* Output port handles — right side */}
       {meta.output_ports.map((port, i) => (
         <Handle
           key={`out-${port}`}
@@ -113,10 +129,14 @@ function BlockNode({ id, data, selected }: NodeProps) {
           position={Position.Right}
           id={port}
           style={{
-            top: `${((i + 1) / (meta.output_ports.length + 1)) * 100}%`,
-            background: selected ? meta.color : undefined,
+            top: topOffset + portRowH * i + portRowH / 2,
+            right: -6,
+            background: meta.color,
+            border: `2px solid ${meta.color}`,
+            width: 12,
+            height: 12,
+            borderRadius: 3,
           }}
-          title={port}
         />
       ))}
     </div>

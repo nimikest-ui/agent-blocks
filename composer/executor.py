@@ -89,114 +89,134 @@ def execute_topology(topo: dict) -> Generator[dict, None, None]:
     entry_ids = [b for b in instances if not required_ports[b]]
     yield _log(f"Entry blocks: {', '.join(entry_ids) or '(none — check topology)'}")
 
-    # ── 4. Dataflow execution loop ────────────────────────────────────────
-    while ready:
-        bid   = ready.popleft()
-        in_queue.discard(bid)
-        block = instances[bid]
+    persistent = settings.get("persistent", False)
+    pass_num   = 0
 
-        yield {"type": "block_start", "data": {"blockId": bid}, "timestamp": time.time()}
-        inputs = dict(data_bus.get(bid, {}))
+    # ── 4. Dataflow execution loop (optionally persistent) ────────────────
+    while True:
+        pass_num += 1
+        if pass_num > 1:
+            # Reset state for next pass (persistent mode)
+            executed.clear()
+            for k in list(data_bus.keys()):
+                data_bus[k].clear()
+            loop_counters.clear()
+            in_queue.clear()
+            ready.clear()
+            for bid in entry_ids:
+                ready.append(bid)
+                in_queue.add(bid)
+            yield _log(f"↻ Persistent mode — starting pass {pass_num}...")
 
-        # Retry wrapper
-        result: Optional[BlockResult] = None
-        for attempt in range(max(1, max_retries)):
-            try:
-                result = block.execute(inputs)
-                break
-            except Exception as e:
-                if attempt < max_retries - 1:
-                    yield _log(f"  ↻ {bid} retry {attempt + 1}/{max_retries}: {e}")
-                    time.sleep(retry_delay)
-                else:
-                    result = BlockResult(success=False, data={}, error=str(e))
+        while ready:
+            bid   = ready.popleft()
+            in_queue.discard(bid)
+            block = instances[bid]
 
-        if result is None:
-            result = BlockResult(success=False, data={}, error="No result produced")
+            yield {"type": "block_start", "data": {"blockId": bid}, "timestamp": time.time()}
+            inputs = dict(data_bus.get(bid, {}))
 
-        executed.add(bid)
+            # Retry wrapper
+            result: Optional[BlockResult] = None
+            for attempt in range(max(1, max_retries)):
+                try:
+                    result = block.execute(inputs)
+                    break
+                except Exception as e:
+                    if attempt < max_retries - 1:
+                        yield _log(f"  ↻ {bid} retry {attempt + 1}/{max_retries}: {e}")
+                        time.sleep(retry_delay)
+                    else:
+                        result = BlockResult(success=False, data={}, error=str(e))
 
-        # Emit result or error
-        if result.success:
-            yield {
-                "type": "block_end",
-                "data": {
-                    "blockId": bid,
-                    "result": {
-                        "success": True,
-                        "data_keys": list(result.data.keys()),
-                        "preview": _preview(result.data),
-                    },
-                    "metrics": {
-                        "calls": block.metrics["calls"],
-                        "avg_latency_ms": round(block.metrics["avg_latency"] * 1000, 1),
-                        "success_rate": round(
-                            block.metrics["successes"] / max(1, block.metrics["calls"]), 3
-                        ),
-                    },
-                },
-                "timestamp": time.time(),
-            }
-        else:
-            yield {
-                "type": "block_error",
-                "data": {"blockId": bid, "error": result.error or "Unknown error"},
-                "timestamp": time.time(),
-            }
-            if settings.get("error_strategy", "log_and_continue") == "abort":
-                yield _log(f"Aborting due to error in {bid}")
-                return
+            if result is None:
+                result = BlockResult(success=False, data={}, error="No result produced")
 
-        # ── 5. Propagate via Joint.route() ────────────────────────────────
-        for (target_id, jdef) in adj[bid]:
-            jtype_str = (jdef.get("jointType") or jdef.get("type", "pipe")).lower()
-            src_port  = jdef.get("sourcePort", "")
-            tgt_port  = jdef.get("targetPort", "input")
+            executed.add(bid)
 
-            joint = Joint.from_dict(jdef, block, instances[target_id])
-            out   = joint.route(result, src_port)
-
-            if out is not None:
-                data_bus[target_id][tgt_port] = out
+            # Emit result or error
+            if result.success:
                 yield {
-                    "type": "joint",
-                    "data": {"from": bid, "to": target_id, "jointType": jtype_str},
+                    "type": "block_end",
+                    "data": {
+                        "blockId": bid,
+                        "result": {
+                            "success": True,
+                            "data_keys": list(result.data.keys()),
+                            "preview": _preview(result.data),
+                        },
+                        "metrics": {
+                            "calls": block.metrics["calls"],
+                            "avg_latency_ms": round(block.metrics["avg_latency"] * 1000, 1),
+                            "success_rate": round(
+                                block.metrics["successes"] / max(1, block.metrics["calls"]), 3
+                            ),
+                        },
+                    },
                     "timestamp": time.time(),
                 }
+            else:
+                yield {
+                    "type": "block_error",
+                    "data": {"blockId": bid, "error": result.error or "Unknown error"},
+                    "timestamp": time.time(),
+                }
+                if settings.get("error_strategy", "log_and_continue") == "abort":
+                    yield _log(f"Aborting due to error in {bid}")
+                    return
 
-                if jtype_str == "loop":
-                    # Re-execute loop target up to max_loop times
-                    edge_key = f"{bid}->{target_id}"
-                    loop_counters[edge_key] += 1
-                    if loop_counters[edge_key] < max_loop:
-                        yield _log(
-                            f"  ↻ Loop {bid}→{target_id} "
-                            f"iteration {loop_counters[edge_key]}/{max_loop}"
-                        )
-                        yield {
-                            "type": "loop_iteration",
-                            "data": {
-                                "from": bid,
-                                "to": target_id,
-                                "iteration": loop_counters[edge_key],
-                            },
-                            "timestamp": time.time(),
-                        }
-                        if target_id not in in_queue:
-                            ready.appendleft(target_id)   # high-priority — run next
+            # ── 5. Propagate via Joint.route() ────────────────────────────────
+            for (target_id, jdef) in adj[bid]:
+                jtype_str = (jdef.get("jointType") or jdef.get("type", "pipe")).lower()
+                src_port  = jdef.get("sourcePort", "")
+                tgt_port  = jdef.get("targetPort", "input")
+
+                joint = Joint.from_dict(jdef, block, instances[target_id])
+                out   = joint.route(result, src_port)
+
+                if out is not None:
+                    data_bus[target_id][tgt_port] = out
+                    yield {
+                        "type": "joint",
+                        "data": {"from": bid, "to": target_id, "jointType": jtype_str},
+                        "timestamp": time.time(),
+                    }
+
+                    if jtype_str == "loop":
+                        # Re-execute loop target up to max_loop times
+                        edge_key = f"{bid}->{target_id}"
+                        loop_counters[edge_key] += 1
+                        if loop_counters[edge_key] < max_loop:
+                            yield _log(
+                                f"  ↻ Loop {bid}→{target_id} "
+                                f"iteration {loop_counters[edge_key]}/{max_loop}"
+                            )
+                            yield {
+                                "type": "loop_iteration",
+                                "data": {
+                                    "from": bid,
+                                    "to": target_id,
+                                    "iteration": loop_counters[edge_key],
+                                },
+                                "timestamp": time.time(),
+                            }
+                            if target_id not in in_queue:
+                                ready.appendleft(target_id)   # high-priority — run next
+                                in_queue.add(target_id)
+                        else:
+                            yield _log(
+                                f"  ⏹ Loop {bid}→{target_id} "
+                                f"capped at {max_loop} iterations"
+                            )
+                    elif target_id not in executed and target_id not in in_queue:
+                        # Forward edge: enqueue target once all required ports are satisfied
+                        if all(p in data_bus[target_id] for p in required_ports[target_id]):
+                            ready.append(target_id)
                             in_queue.add(target_id)
-                    else:
-                        yield _log(
-                            f"  ⏹ Loop {bid}→{target_id} "
-                            f"capped at {max_loop} iterations"
-                        )
-                elif target_id not in executed and target_id not in in_queue:
-                    # Forward edge: enqueue target once all required ports are satisfied
-                    if all(p in data_bus[target_id] for p in required_ports[target_id]):
-                        ready.append(target_id)
-                        in_queue.add(target_id)
 
-    yield _log("✓ Topology execution complete.")
+        yield _log("✓ Pass complete." if persistent else "✓ Topology execution complete.")
+        if not persistent:
+            break
 
 
 def _log(message: str) -> dict:

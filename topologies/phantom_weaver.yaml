@@ -1,0 +1,116 @@
+author: agent-blocks
+blocks:
+- config:
+    eof_marker: END
+    multiline: false
+    prompt: '>> '
+  id: cliinputblock_36
+  position:
+    x: 100
+    y: 95.77786995826602
+  type: CLIInputBlock
+- config:
+    semantic_eval: false
+    threshold: 0.7
+    weights: {}
+  id: evaluatorblock_37
+  position:
+    x: 360
+    y: 273.0595417115555
+  type: EvaluatorBlock
+- config:
+    max_context_tokens: 128000
+    max_tokens: 4000
+    model: llama-3.3-70b-versatile
+    temperature: 0.7
+  id: groqproviderblock_38
+  position:
+    x: 620
+    y: 101.0430556498845
+  type: GroqProviderBlock
+- config:
+    max_tokens: 4000
+    model: grok-4-1-fast-non-reasoning  ($0.20 / $0.50)
+    temperature: 0.7
+  id: xaigrokproviderblock_39
+  position:
+    x: 880
+    y: 94.29341040549552
+  type: XAIGrokProviderBlock
+- config:
+    temperature: 0.7
+  id: redteamaggressivepersonality_40
+  position:
+    x: 1140
+    y: 290.2168627444411
+  type: RedTeamAggressivePersonality
+- config: {}
+  id: screencaptureblock_41
+  position:
+    x: 1400
+    y: 309.7958853188359
+  type: ScreenCaptureBlock
+- config:
+    browser_type: chromium
+    headless: true
+    ignore_https_errors: false
+    slow_mo: 0
+    stealth_profile: medium
+    timeout: 30000
+    timezone: America/New_York
+    viewport:
+      height: 800
+      width: 1280
+  id: browserstealthblock_42
+  position:
+    x: 1660
+    y: 112.17031915687453
+  type: BrowserStealthBlock
+description: ''
+joints:
+- id: e-chaos-0
+  jointType: switch
+  source: cliinputblock_36
+  sourcePort: message
+  target: evaluatorblock_37
+  targetPort: response
+- id: e-chaos-1
+  jointType: switch
+  source: evaluatorblock_37
+  sourcePort: quality
+  target: groqproviderblock_38
+  targetPort: messages
+- id: e-chaos-2
+  jointType: pipe
+  source: groqproviderblock_38
+  sourcePort: response
+  target: xaigrokproviderblock_39
+  targetPort: messages
+- id: e-chaos-3
+  jointType: pipe
+  source: xaigrokproviderblock_39
+  sourcePort: response
+  target: redteamaggressivepersonality_40
+  targetPort: message
+- id: e-chaos-4
+  jointType: pipe
+  source: redteamaggressivepersonality_40
+  sourcePort: prompt
+  target: screencaptureblock_41
+  targetPort: action
+- id: e-chaos-5
+  jointType: fork
+  source: screencaptureblock_41
+  sourcePort: image_path
+  target: browserstealthblock_42
+  targetPort: action
+- id: e-chaos-cross
+  jointType: fork
+  source: groqproviderblock_38
+  sourcePort: response
+  target: redteamaggressivepersonality_40
+  targetPort: message
+name: phantom_weaver
+settings: {}
+tags: []
+version: 1.0.0

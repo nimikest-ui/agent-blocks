@@ -1,0 +1,105 @@
+author: agent-blocks
+blocks:
+- config:
+    agent_color: red
+    history_file: ''
+    max_history: 500
+    prompt_symbol: '▶ '
+    show_timestamps: true
+  id: clioperator_1
+  position:
+    x: -160
+    y: 400
+  type: CLIOperatorBlock
+- config:
+    temperature: 0.7
+  id: redteamaggressive_2
+  position:
+    x: 64
+    y: 144
+  type: RedTeamAggressivePersonality
+- config:
+    fallback: general
+    method: regex
+  id: taskclassifier_3
+  position:
+    x: -1664
+    y: 160
+  type: TaskClassifierBlock
+- config:
+    capture_stderr: false
+    dry_run: false
+    env_extra: {}
+    max_output_bytes: 131072
+    shell: /bin/zsh
+    timeout: 60
+  id: shellexec_5
+  position:
+    x: 528
+    y: 288
+  type: ShellExecBlock
+- config:
+    semantic_eval: false
+    threshold: 0.7
+    weights: {}
+  id: evaluator_6
+  position:
+    x: 1392
+    y: 144
+  type: EvaluatorBlock
+- config:
+    collection_name: rag_context
+    model_name: all-MiniLM-L6-v2
+    persist_directory: ./chroma_db
+    top_k: 5
+  id: rag_8
+  position:
+    x: 540
+    y: 640
+  type: RAGBlock
+- config:
+    max_context_tokens: 128000
+    max_tokens: 4000
+    model: llama-3.3-70b-versatile
+    temperature: 0.7
+  id: groqproviderblock_9
+  position:
+    x: -1152
+    y: -112
+  type: GroqProviderBlock
+description: ''
+joints:
+- id: j-3
+  jointType: pipe
+  source: clioperator_1
+  sourcePort: message
+  target: redteamaggressive_2
+  targetPort: message
+- id: j-4
+  jointType: pipe
+  source: clioperator_1
+  sourcePort: message
+  target: rag_8
+  targetPort: query
+- id: j-5
+  jointType: pipe
+  source: shellexec_5
+  sourcePort: stdout
+  target: evaluator_6
+  targetPort: response
+- id: e-6
+  jointType: pipe
+  source: groqproviderblock_9
+  sourcePort: response
+  target: clioperator_1
+  targetPort: response
+- id: e-7
+  jointType: pipe
+  source: taskclassifier_3
+  sourcePort: message
+  target: groqproviderblock_9
+  targetPort: message
+name: void_runner
+settings: {}
+tags: []
+version: 1.0.0

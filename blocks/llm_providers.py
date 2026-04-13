@@ -623,19 +623,14 @@ class CopilotCLIProviderBlock(Block):
             messages = [{"role": "system", "content": system_prompt}] + messages
 
         prompt = self._messages_to_prompt(messages)
-        model = self.config.get("model", "claude-sonnet-4.5")
 
         cmd = [
-            "npx", "-y", "node@24",
             binary,
             "--prompt", prompt,
-            "--model", model,
             "--silent",
             "--no-color",
             "--stream", "off",
-            "--allow-all-tools",
-            "--allow-all-paths",
-            "--allow-all-urls",
+            "--allow-all",
             "--no-ask-user",
         ]
 
@@ -674,7 +669,7 @@ class CopilotCLIProviderBlock(Block):
             success=True,
             data={
                 "response": output,
-                "model": model,
+                "model": "default",
                 "provider": "copilot_cli",
             },
         )
@@ -705,5 +700,121 @@ class CopilotCLIProviderBlock(Block):
             },
             icon="🐙",
             color="#24292e",
+            port_types={"messages": "messages", "message": "text", "system_prompt": "text", "response": "text"},
+        )
+
+
+# ============================================================================
+# VARIANT 8: Groq (OpenAI-compatible, ultra-fast inference)
+# ============================================================================
+
+GROQ_MODELS = [
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+    "llama-3.2-90b-vision-preview",
+    "deepseek-r1-distill-llama-70b",
+    "qwen-qwq-32b",
+    "mixtral-8x7b-32768",
+    "gemma2-9b-it",
+    "moonshotai/kimi-k2-instruct",
+]
+
+
+@BlockRegistry.register
+class GroqProviderBlock(Block):
+    """Groq ultra-fast inference — OpenAI-compatible API."""
+
+    def __init__(self, block_id: str, config: Dict[str, Any] = None):
+        super().__init__(block_id, config)
+        self.client = None
+
+    def _init_client(self):
+        if self.client is None:
+            try:
+                from openai import OpenAI
+                self.client = OpenAI(
+                    api_key=self.config.get("api_key", os.getenv("GROQ_API_KEY", "")),
+                    base_url="https://api.groq.com/openai/v1",
+                )
+            except ImportError:
+                raise ImportError("openai package required: pip install openai")
+
+    def process(self, inputs: Dict[str, Any]) -> BlockResult:
+        self._init_client()
+
+        messages = inputs.get("messages", [])
+        system_prompt = inputs.get("system_prompt", "")
+        if not messages:
+            msg_text = inputs.get("message", "")
+            if msg_text:
+                messages = [{"role": "user", "content": msg_text}]
+        if system_prompt and messages:
+            messages = [{"role": "system", "content": system_prompt}] + messages
+
+        # Trim messages to context window limit
+        max_context = self.config.get("max_context_tokens", 128000)
+        if max_context and len(str(messages)) > max_context * 4:
+            keep = max(4, len(messages) // 2)
+            system_msgs = [m for m in messages if m.get("role") == "system"]
+            other_msgs = [m for m in messages if m.get("role") != "system"]
+            messages = system_msgs + other_msgs[-keep:]
+
+        model = self.config.get("model", "llama-3.3-70b-versatile")
+        temperature = self.config.get("temperature", 0.7)
+        max_tokens = self.config.get("max_tokens", 4000)
+
+        try:
+            response = self.client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+            response_text = response.choices[0].message.content
+
+            return BlockResult(
+                success=True,
+                data={
+                    "response": response_text,
+                    "model": model,
+                    "provider": "groq",
+                },
+                metadata={
+                    "tokens_used": getattr(response.usage, "total_tokens", None)
+                    if response.usage
+                    else None,
+                },
+            )
+        except Exception as e:
+            return BlockResult(success=False, data={}, error=str(e))
+
+    def metadata(self) -> BlockMetadata:
+        return BlockMetadata(
+            name="GroqProviderBlock",
+            category="llm",
+            description="Groq ultra-fast inference — llama, deepseek, qwen via groq.com",
+            input_ports=["messages", "message", "system_prompt"],
+            output_ports=["response"],
+            config_schema={
+                "api_key": {
+                    "type": "string",
+                    "description": "Groq API key (or env GROQ_API_KEY)",
+                },
+                "model": {
+                    "type": "string",
+                    "default": "llama-3.3-70b-versatile",
+                    "enum": GROQ_MODELS,
+                    "description": "Groq model to use",
+                },
+                "temperature": {"type": "number", "default": 0.7},
+                "max_tokens": {"type": "integer", "default": 4000},
+                "max_context_tokens": {
+                    "type": "integer",
+                    "default": 128000,
+                    "description": "Max context window — older messages trimmed beyond this",
+                },
+            },
+            icon="⚡",
+            color="#F55036",
             port_types={"messages": "messages", "message": "text", "system_prompt": "text", "response": "text"},
         )

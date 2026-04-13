@@ -17,7 +17,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { useStore } from '../store';
-import { saveTopology, runTopology } from '../api';
+import { saveTopology, runTopologyInTerminal, listTopologies, loadTopology as fetchTopology, validateTopology } from '../api';
 import { generateRandomTopology } from '../utils/randomTopology';
 import { BLUEPRINTS } from '../data/templates';
 import MidiRadio from './MidiRadio';
@@ -47,14 +47,12 @@ export default function TopBar() {
     clearCanvas,
     toggleDiagnostics,
     showDiagnostics,
+    setDiagnostics,
     toggleTerminal,
     showTerminal,
     activeBlueprint,
     setActiveBlueprint,
     addTerminalLine,
-    setRunningBlock,
-    setBlockMetrics,
-    clearBlockMetrics,
     catalog,
     nodes,
     backendConnected,
@@ -64,8 +62,13 @@ export default function TopBar() {
   } = useStore();
 
   const [topoName, setTopoName] = useState('untitled');
+  const [savedTopos, setSavedTopos] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const abortRef = useRef<(() => void) | null>(null);
+
+  /* fetch saved topology names from backend */
+  useEffect(() => {
+    listTopologies().then(setSavedTopos).catch(() => {});
+  }, [backendConnected]);
   const [isRunning, setIsRunning] = useState(false);
   const [runError, setRunError] = useState(false);
 
@@ -184,12 +187,10 @@ export default function TopBar() {
   );
 
   /* ── Run ──────────────────────────────────────────────────────────── */
-  const handleRun = useCallback(() => {
-    if (abortRef.current) {
-      abortRef.current();
-      abortRef.current = null;
+  const handleRun = useCallback(async () => {
+    if (isRunning) {
       setIsRunning(false);
-      addTerminalLine({ timestamp: Date.now(), level: 'warn', message: 'Execution aborted.' });
+      addTerminalLine({ timestamp: Date.now(), level: 'warn', message: 'Stopped.' });
       return;
     }
     const topo = exportTopology(topoName);
@@ -198,43 +199,61 @@ export default function TopBar() {
       addTerminalLine({ timestamp: Date.now(), level: 'warn', message: 'Nothing to run — canvas is empty.' });
       return;
     }
+
+    // Preflight validation
+    try {
+      const results = await validateTopology(topo as any);
+      const errors = results.filter((d) => d.severity === 'error');
+      if (errors.length > 0) {
+        setDiagnostics(results);
+        if (!showDiagnostics) toggleDiagnostics();
+        addTerminalLine({
+          timestamp: Date.now(),
+          level: 'error',
+          message: `[PREFLIGHT] ${errors.length} error(s) — fix before running`,
+        });
+        setRunError(true);
+        return;
+      }
+      const warnings = results.filter((d) => d.severity === 'warning');
+      if (warnings.length > 0) {
+        addTerminalLine({
+          timestamp: Date.now(),
+          level: 'warn',
+          message: `[PREFLIGHT] ${warnings.length} warning(s) — proceeding anyway`,
+        });
+      }
+    } catch {
+      // Backend offline — proceed without preflight
+    }
+
     setIsRunning(true);
     setRunError(false);
-    clearBlockMetrics();
-    addTerminalLine({ timestamp: Date.now(), level: 'info', message: `▶ Running topology "${topoName}"...` });
+    addTerminalLine({ timestamp: Date.now(), level: 'info', message: `▶ Launching "${topoName}" in terminal...` });
     if (!showTerminal) toggleTerminal();
 
-    abortRef.current = runTopology(
-      topo,
-      (evt) => {
-        if (evt.type === 'block_start') {
-          setRunningBlock(evt.data.blockId as string, true);
-          addTerminalLine({ timestamp: Date.now(), level: 'block', blockId: evt.data.blockId as string, message: `⏳ ${evt.data.blockId} started` });
-        } else if (evt.type === 'block_end') {
-          setRunningBlock(evt.data.blockId as string, false);
-          const m = evt.data.metrics as { avg_latency_ms: number; success_rate: number; calls: number } | undefined;
-          if (m) setBlockMetrics(evt.data.blockId as string, m);
-          addTerminalLine({ timestamp: Date.now(), level: 'success', blockId: evt.data.blockId as string, message: `✓ ${evt.data.blockId} done · ${m ? `${m.avg_latency_ms}ms · ${Math.round(m.success_rate * 100)}%` : ''}` });
-        } else if (evt.type === 'block_error') {
-          setRunningBlock(evt.data.blockId as string, false);
-          addTerminalLine({ timestamp: Date.now(), level: 'error', blockId: evt.data.blockId as string, message: `✗ ${evt.data.blockId}: ${evt.data.error}` });
-        } else if (evt.type === 'log') {
-          addTerminalLine({ timestamp: Date.now(), level: 'info', message: evt.data.message as string });
+    try {
+      const result = await runTopologyInTerminal(topo);
+      if (result.ok) {
+        addTerminalLine({ timestamp: Date.now(), level: 'success', message: `✓ Topology started (PID ${result.pid}). Log: ${result.log}` });
+        // Open ChatWebUI tab if present — wait for Flask to start
+        const webUiBlock = topo.blocks.find((b: { type: string }) => b.type === 'ChatWebUIBlock');
+        if (webUiBlock) {
+          const port = (webUiBlock.config as { port?: number })?.port ?? 7860;
+          addTerminalLine({ timestamp: Date.now(), level: 'info', message: `⏳ Opening http://localhost:${port} in 3s...` });
+          setTimeout(() => window.open(`http://localhost:${port}`, '_blank'), 3000);
         }
-      },
-      () => {
-        abortRef.current = null;
-        setIsRunning(false);
-        addTerminalLine({ timestamp: Date.now(), level: 'success', message: '✓ Execution complete.' });
-      },
-      (err) => {
-        abortRef.current = null;
-        setIsRunning(false);
+      } else {
         setRunError(true);
-        addTerminalLine({ timestamp: Date.now(), level: 'error', message: `Execution error: ${err}` });
-      },
-    );
-  }, [topoName, exportTopology, showTerminal, toggleTerminal, addTerminalLine, setRunningBlock, setBlockMetrics, clearBlockMetrics]);
+        addTerminalLine({ timestamp: Date.now(), level: 'error', message: `Launch failed: ${result.error}` });
+      }
+    } catch (e) {
+      setRunError(true);
+      addTerminalLine({ timestamp: Date.now(), level: 'error', message: `Launch error: ${e}` });
+    } finally {
+      setIsRunning(false);
+    }
+  }, [topoName, exportTopology, isRunning, showTerminal, toggleTerminal, addTerminalLine]);
 
   /* ── Derived states ──────────────────────────────────────────────── */
   const hasBlocks = nodes.length > 0;
@@ -266,6 +285,33 @@ export default function TopBar() {
         onChange={(e) => setTopoName(e.target.value)}
         placeholder="topology name"
       />
+
+      {/* Load saved topology */}
+      {savedTopos.length > 0 && (
+        <select
+          className="text-xs bg-terminal-bg border border-terminal-border text-terminal-text px-1 py-0.5 rounded cursor-pointer"
+          value=""
+          title="Load saved topology"
+          onChange={async (e) => {
+            const name = e.target.value;
+            if (!name) return;
+            try {
+              const topo = await fetchTopology(name);
+              setTopoName(topo.name ?? name);
+              loadTopology(topo as any);
+              addTerminalLine({ timestamp: Date.now(), level: 'success', message: `Loaded "${name}"` });
+            } catch (err) {
+              addTerminalLine({ timestamp: Date.now(), level: 'error', message: `Load failed: ${err}` });
+            }
+          }}
+        >
+          <option value="">📂 load…</option>
+          {savedTopos.map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      )}
+
       <div className="w-px h-5 bg-terminal-border" />
 
       {/* ── Action buttons ─────────────────────────────────────────── */}

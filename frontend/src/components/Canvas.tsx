@@ -1,12 +1,16 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
   ReactFlow,
   Background,
   Controls,
   MiniMap,
   BackgroundVariant,
+  reconnectEdge,
+  useReactFlow,
   type NodeTypes,
   type EdgeTypes,
+  type Connection,
+  type Edge,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
@@ -23,6 +27,41 @@ const edgeTypes: EdgeTypes = {
   joint: JointEdge,
 };
 
+/* ── Focus handler: pans canvas to focused block or joint ─────────────── */
+function FocusHandler() {
+  const focusBlockId = useStore((s) => s.focusBlockId);
+  const focusJointId = useStore((s) => s.focusJointId);
+  const clearFocusBlock = useStore((s) => s.clearFocusBlock);
+  const clearFocusJoint = useStore((s) => s.clearFocusJoint);
+  const edges = useStore((s) => s.edges);
+  const { fitView } = useReactFlow();
+
+  useEffect(() => {
+    if (!focusBlockId && !focusJointId) return;
+    const t = setTimeout(() => {
+      if (focusBlockId) {
+        fitView({ nodes: [{ id: focusBlockId }], duration: 500, padding: 0.6, maxZoom: 1.5 });
+        clearFocusBlock();
+      } else if (focusJointId) {
+        const edge = edges.find((e) => e.id === focusJointId);
+        if (edge) {
+          fitView({
+            nodes: [{ id: edge.source }, { id: edge.target }],
+            duration: 500,
+            padding: 0.4,
+            maxZoom: 1.5,
+          });
+        }
+        // Keep focusJointId set for 2s so the glow stays visible, then clear
+        setTimeout(() => clearFocusJoint(), 2000);
+      }
+    }, 50);
+    return () => clearTimeout(t);
+  }, [focusBlockId, focusJointId, fitView, clearFocusBlock, clearFocusJoint, edges]);
+
+  return null;
+}
+
 export default function Canvas() {
   const {
     nodes,
@@ -36,6 +75,23 @@ export default function Canvas() {
   } = useStore();
 
   const reactFlowRef = useRef<HTMLDivElement>(null);
+
+  /* Reconnect edge by dragging its endpoint to a new handle */
+  const onReconnect = useCallback(
+    (oldEdge: Edge, newConnection: Connection) => {
+      const updated = reconnectEdge(oldEdge, newConnection, edges);
+      useStore.setState({ edges: updated });
+    },
+    [edges],
+  );
+
+  /* Double-click an edge to delete it */
+  const onEdgeDoubleClick = useCallback(
+    (_: React.MouseEvent, edge: Edge) => {
+      useStore.setState((s) => ({ edges: s.edges.filter((e) => e.id !== edge.id) }));
+    },
+    [],
+  );
 
   /* Handle node click → select */
   const onNodeClick = useCallback(
@@ -82,13 +138,15 @@ export default function Canvas() {
         onNodesChange={onNodesChange}
         onEdgesChange={onEdgesChange}
         onConnect={onConnect}
+        onReconnect={onReconnect}
+        onEdgeDoubleClick={onEdgeDoubleClick}
         onNodeClick={onNodeClick}
         onPaneClick={onPaneClick}
         onDragOver={onDragOver}
         onDrop={onDrop}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
-        defaultEdgeOptions={{ type: 'joint' }}
+        defaultEdgeOptions={{ type: 'joint', reconnectable: true }}
         fitView
         snapToGrid
         snapGrid={[16, 16]}
@@ -116,6 +174,7 @@ export default function Canvas() {
           pannable
           zoomable
         />
+        <FocusHandler />
       </ReactFlow>
 
       {/* Blueprint ghost overlay */}

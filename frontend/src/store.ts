@@ -15,6 +15,7 @@ import type {
   JointType,
   Topology,
   DiagMessage,
+  DiagFixAction,
   TerminalLine,
   BlueprintTemplate,
 } from './types';
@@ -48,6 +49,7 @@ interface AppState {
   // Add / remove blocks
   addBlock: (type: string, position?: { x: number; y: number }) => string;
   removeBlock: (id: string) => void;
+  removeEdge: (id: string) => void;
   updateBlockConfig: (id: string, config: Record<string, unknown>) => void;
 
   // Joints (edge data)
@@ -67,6 +69,13 @@ interface AppState {
   setDiagnostics: (d: DiagMessage[]) => void;
   showDiagnostics: boolean;
   toggleDiagnostics: () => void;
+  focusBlockId: string | null;
+  focusBlock: (id: string) => void;
+  clearFocusBlock: () => void;
+  focusJointId: string | null;
+  focusJoint: (id: string) => void;
+  clearFocusJoint: () => void;
+  applyDiagFix: (diag: DiagMessage) => void;
 
   // Terminal output
   terminalLines: TerminalLine[];
@@ -135,6 +144,11 @@ export const useStore = create<AppState>((set, get) => ({
     for (const [key, field] of Object.entries(entry.metadata.config_schema)) {
       if (field.default !== undefined) defaultConfig[key] = field.default;
     }
+    // Restore any saved api_key from localStorage
+    try {
+      const saved = JSON.parse(localStorage.getItem('ab:saved_configs') ?? '{}');
+      if (saved[type]) Object.assign(defaultConfig, saved[type]);
+    } catch {}
     const node: Node = {
       id,
       type: 'blockNode',
@@ -156,12 +170,28 @@ export const useStore = create<AppState>((set, get) => ({
       selectedNodeId: get().selectedNodeId === id ? null : get().selectedNodeId,
     }),
 
-  updateBlockConfig: (id, config) =>
+  removeEdge: (id) =>
+    set({ edges: get().edges.filter((e) => e.id !== id) }),
+
+  updateBlockConfig: (id, config) => {
     set({
       nodes: get().nodes.map((n) =>
         n.id === id ? { ...n, data: { ...n.data, config } } : n,
       ),
-    }),
+    });
+    // Persist configs with api_key fields to localStorage
+    const allConfigs = get().nodes.reduce<Record<string, Record<string, unknown>>>(
+      (acc, n) => {
+        const cfg = n.data?.config as Record<string, unknown> | undefined;
+        if (cfg && Object.keys(cfg).some((k) => k.includes('api_key') || k.includes('apikey'))) {
+          acc[n.data.blockType as string] = cfg;
+        }
+        return acc;
+      },
+      {},
+    );
+    try { localStorage.setItem('ab:saved_configs', JSON.stringify(allConfigs)); } catch {}
+  },
 
   /* ── Joint type ──────────────────────────────────────────────────────── */
   setEdgeJointType: (edgeId, jt) =>
@@ -174,8 +204,12 @@ export const useStore = create<AppState>((set, get) => ({
   /* ── Topology I/O ────────────────────────────────────────────────────── */
   loadTopology: (topo) => {
     const catalog = get().catalog;
+    let savedConfigs: Record<string, Record<string, unknown>> = {};
+    try { savedConfigs = JSON.parse(localStorage.getItem('ab:saved_configs') ?? '{}'); } catch {}
     const nodes: Node[] = topo.blocks.map((b, i) => {
       const entry = catalog.find((c) => c.class_name === b.type);
+      // Merge saved api_key values into the loaded config
+      const config = { ...b.config, ...(savedConfigs[b.type] ?? {}) };
       return {
         id: b.id,
         type: 'blockNode',
@@ -192,7 +226,7 @@ export const useStore = create<AppState>((set, get) => ({
             icon: '📦',
             color: '#4A90E2',
           },
-          config: b.config,
+          config,
         },
       };
     });
@@ -249,6 +283,36 @@ export const useStore = create<AppState>((set, get) => ({
   setDiagnostics: (d) => set({ diagnostics: d }),
   showDiagnostics: false,
   toggleDiagnostics: () => set({ showDiagnostics: !get().showDiagnostics }),
+  focusBlockId: null,
+  focusBlock: (id) => set({
+    selectedNodeId: id,
+    focusBlockId: id,
+    showDiagnostics: true,
+    nodes: get().nodes.map((n) => ({ ...n, selected: n.id === id })),
+  }),
+  clearFocusBlock: () => set({ focusBlockId: null }),
+
+  focusJointId: null,
+  focusJoint: (id) => set({
+    focusJointId: id,
+    showDiagnostics: true,
+    edges: get().edges.map((e) => ({ ...e, selected: e.id === id })),
+  }),
+  clearFocusJoint: () => set({ focusJointId: null }),
+
+  applyDiagFix: (diag: DiagMessage) => {
+    const fix = diag.fix as DiagFixAction | undefined;
+    if (!fix) return;
+    if (fix === 'remove_joint' && diag.jointId) {
+      get().removeEdge(diag.jointId);
+    } else if (fix === 'remove_block' && diag.blockId) {
+      get().removeBlock(diag.blockId);
+    } else if (fix === 'focus_config' && diag.blockId) {
+      get().focusBlock(diag.blockId);
+    } else if (fix === 'make_loop' && diag.jointId) {
+      get().setEdgeJointType(diag.jointId, 'loop');
+    }
+  },
 
   /* ── Terminal ────────────────────────────────────────────────────────── */
   terminalLines: [],

@@ -1,0 +1,20 @@
+wing: agent_blocks
+rooms:
+- name: documentation
+  description: Files from docs/
+- name: blocks
+  description: Files from blocks/
+- name: topologies
+  description: Files from topologies/
+- name: testing
+  description: Files from tests/
+- name: composer
+  description: Files from composer/
+- name: examples
+  description: Files from examples/
+- name: scripts
+  description: Files from tools/
+- name: frontend
+  description: Files from frontend/
+- name: general
+  description: Files that don't fit other rooms

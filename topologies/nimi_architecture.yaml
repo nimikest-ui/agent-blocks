@@ -1,0 +1,102 @@
+author: agent-blocks
+blocks:
+- config:
+    api_key: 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
+    max_context_tokens: 128000
+    max_tokens: 4000
+    model: moonshotai/kimi-k2-instruct
+    temperature: 0.7
+  id: groq_llm
+  position:
+    x: 600
+    y: 280
+  type: GroqProviderBlock
+- config: {}
+  id: tool_runner
+  position:
+    x: 976
+    y: -176
+  type: ToolExecutorBlock
+- config:
+    criteria:
+    - Was the question answered completely?
+    - Were the right tools used?
+    - Is the response concise and actionable?
+    score_threshold: 0.75
+  id: evaluator
+  position:
+    x: 900
+    y: 480
+  type: EvaluatorBlock
+- config:
+    temperature: 0.7
+  id: redteamaggressivepersonality_6
+  position:
+    x: 304
+    y: -128
+  type: RedTeamAggressivePersonality
+- config:
+    agent_color: green
+    history_file: ''
+    max_history: 500
+    prompt_symbol: '▶ '
+    show_timestamps: true
+  id: clioperatorblock_9
+  position:
+    x: -64
+    y: -128
+  type: CLIOperatorBlock
+description: ''
+joints:
+- id: e-3
+  jointType: switch
+  source: groq_llm
+  sourcePort: response
+  target: tool_runner
+  targetPort: response
+- id: e-4
+  jointType: loop
+  source: tool_runner
+  sourcePort: stdout
+  target: groq_llm
+  targetPort: message
+- id: e-5
+  jointType: pipe
+  source: groq_llm
+  sourcePort: response
+  target: evaluator
+  targetPort: response
+- id: e-6
+  jointType: loop
+  source: evaluator
+  sourcePort: response
+  target: groq_llm
+  targetPort: message
+- id: xy-edge__redteamaggressivepersonality_6prompt-groq_llmsystem_prompt
+  jointType: loop
+  source: redteamaggressivepersonality_6
+  sourcePort: prompt
+  target: groq_llm
+  targetPort: system_prompt
+- id: xy-edge__groq_llmresponse-clioperatorblock_9response
+  jointType: loop
+  source: groq_llm
+  sourcePort: response
+  target: clioperatorblock_9
+  targetPort: response
+- id: e-10
+  jointType: loop
+  source: clioperatorblock_9
+  sourcePort: message
+  target: groq_llm
+  targetPort: message
+- id: e-10
+  jointType: loop
+  source: tool_runner
+  sourcePort: returncode
+  target: clioperatorblock_9
+  targetPort: system_prompt
+name: nimi_architecture
+settings: {}
+tags: []
+version: 1.0.0

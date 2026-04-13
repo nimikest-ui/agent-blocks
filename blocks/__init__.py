@@ -24,6 +24,7 @@ from blocks.llm_providers import (
     XAIGrokProviderBlock,
     OpenRouterProviderBlock,
     CopilotCLIProviderBlock,
+    GroqProviderBlock,
 )
 
 # ── Memory ────────────────────────────────────────────────────────────────
@@ -42,6 +43,9 @@ from blocks.personalities import (
     BlueTeamDefensivePersonality,
     ThoroughAnalystPersonality,
     CTFSpeedrunPersonality,
+    NimiAgentPersonality,
+    NimiAskPersonality,
+    NimiPlanPersonality,
 )
 
 # ── Input ─────────────────────────────────────────────────────────────────
@@ -95,12 +99,13 @@ from blocks.operator import ChatWebUIBlock, CLIOperatorBlock
 ALL_BLOCKS = [
     # LLM
     OpenAIProviderBlock, AnthropicProviderBlock, LiteLLMProviderBlock, OllamaProviderBlock,
-    XAIGrokProviderBlock, OpenRouterProviderBlock, CopilotCLIProviderBlock,
+    XAIGrokProviderBlock, OpenRouterProviderBlock, CopilotCLIProviderBlock, GroqProviderBlock,
     # Memory
     ChromaMemoryBlock, SQLiteMemoryBlock, RedisMemoryBlock, InMemoryBlock,
     # Personalities
     RedTeamAggressivePersonality, StealthyPersonality, EducationalPersonality,
     BlueTeamDefensivePersonality, ThoroughAnalystPersonality, CTFSpeedrunPersonality,
+    NimiAgentPersonality, NimiAskPersonality, NimiPlanPersonality,
     # Input
     CLIInputBlock, WebInputBlock,
     # Processing

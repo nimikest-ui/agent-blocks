@@ -17,6 +17,7 @@ class JointType(Enum):
     LOOP = "loop"              # Retry: A ↻ while(cond)
     BUFFER = "buffer"          # Queue/cache: A → ◉ → B
     BROADCAST = "broadcast"    # Fire-and-forget: A ├┬─ B1 / B2 / B3
+    COMBINE = "combine"        # Fan-in: A + B ──► C (waits for both inputs)
 
 
 # ── Port type system ──────────────────────────────────────────────────────
@@ -246,7 +247,7 @@ class Joint:
                 passed = False  # fail-safe: block on error
             return out_data if passed else None
 
-        # PIPE / FORK / BROADCAST / BUFFER / LOOP — always pass
+        # PIPE / FORK / BROADCAST / BUFFER / LOOP / COMBINE — always pass
         return out_data
 
     def should_execute(self, data: Dict[str, Any]) -> bool:

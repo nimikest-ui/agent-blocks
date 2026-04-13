@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import threading
 import time
 from datetime import datetime
@@ -32,69 +33,213 @@ _CHAT_HTML = r"""<!DOCTYPE html>
 <title>{{ title }}</title>
 <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
 <style>
-  :root {
-    --bg: {{ '#0a0a0a' if theme == 'terminal' else '#1e1e2e' if theme == 'dark' else '#f8f9fa' }};
-    --fg: {{ '#00ff41' if theme == 'terminal' else '#cdd6f4' if theme == 'dark' else '#1e1e2e' }};
-    --accent: {{ '#00ff41' if theme == 'terminal' else '#89b4fa' if theme == 'dark' else '#1e66f5' }};
-    --input-bg: {{ '#111' if theme == 'terminal' else '#313244' if theme == 'dark' else '#e6e9ef' }};
-    --bubble-user: {{ '#003300' if theme == 'terminal' else '#313244' if theme == 'dark' else '#dce0e8' }};
-    --bubble-agent: {{ '#001a00' if theme == 'terminal' else '#1e1e2e' if theme == 'dark' else '#eff1f5' }};
-    --font: {{ "'Courier New', monospace" if theme == 'terminal' else "'Inter', system-ui, sans-serif" }};
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0d0d0d;
+    color: #e5e5e5;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 15px;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { background: var(--bg); color: var(--fg); font-family: var(--font);
-         height: 100vh; display: flex; flex-direction: column; }
-  #header { padding: 12px 16px; border-bottom: 1px solid var(--accent);
-            font-size: 1.1em; font-weight: 700; letter-spacing: .5px; color: var(--accent); }
-  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex;
-              flex-direction: column; gap: 10px; }
-  .msg { max-width: 75%; padding: 10px 14px; border-radius: 12px;
-         line-height: 1.5; white-space: pre-wrap; word-break: break-word; font-size: .95em; }
-  .msg.user { align-self: flex-end; background: var(--bubble-user); border: 1px solid var(--accent); }
-  .msg.agent { align-self: flex-start; background: var(--bubble-agent); border: 1px solid #555; }
-  .msg .ts { display: block; font-size: .7em; opacity: .5; margin-top: 4px; }
-  #inputbar { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--accent); }
-  #inputbar input { flex: 1; background: var(--input-bg); border: 1px solid var(--accent);
-                    color: var(--fg); padding: 10px 14px; border-radius: 8px; font-size: 1em;
-                    font-family: var(--font); outline: none; }
-  #inputbar button { background: var(--accent); border: none; color: var(--bg);
-                     padding: 10px 20px; border-radius: 8px; font-weight: 700;
-                     cursor: pointer; font-family: var(--font); font-size: 1em; }
-  #inputbar button:hover { opacity: .85; }
-  {{ "body { text-shadow: 0 0 5px var(--accent); }" if theme == 'terminal' else "" }}
+  #header {
+    width: 100%;
+    padding: 14px 24px;
+    border-bottom: 1px solid #1f1f1f;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 500;
+    color: #666;
+    letter-spacing: .5px;
+    flex-shrink: 0;
+  }
+  #messages {
+    flex: 1;
+    overflow-y: auto;
+    width: 100%;
+    max-width: 700px;
+    padding: 24px 16px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    scroll-behavior: smooth;
+  }
+  #messages::-webkit-scrollbar { width: 4px; }
+  #messages::-webkit-scrollbar-track { background: transparent; }
+  #messages::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; }
+  .row.user { justify-content: flex-end; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0; margin-top: 2px;
+  }
+  .avatar.agent { background: #1a1a2e; color: #9b8cf7; border: 1px solid #2d2749; }
+  .avatar.user  { background: #1a1a1a; color: #777; border: 1px solid #282828; }
+  .bubble {
+    padding: 11px 15px;
+    border-radius: 14px;
+    line-height: 1.65;
+    max-width: 580px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 14.5px;
+  }
+  .bubble.agent {
+    background: #141414;
+    border: 1px solid #222;
+    border-bottom-left-radius: 4px;
+    color: #ddd;
+  }
+  .bubble.user {
+    background: #1b1b1b;
+    border: 1px solid #2a2a2a;
+    border-bottom-right-radius: 4px;
+    color: #ccc;
+  }
+  .thinking { display: flex; gap: 5px; padding: 3px 0; align-items: center; }
+  .thinking span {
+    width: 7px; height: 7px; border-radius: 50%; background: #444;
+    animation: blink 1.3s infinite;
+  }
+  .thinking span:nth-child(2) { animation-delay: .2s; }
+  .thinking span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink {
+    0%,80%,100% { opacity:.15; transform:scale(.9); }
+    40% { opacity:1; transform:scale(1); }
+  }
+  #inputbar {
+    width: 100%;
+    max-width: 700px;
+    padding: 10px 16px 22px;
+    flex-shrink: 0;
+  }
+  #inputwrap {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    background: #141414;
+    border: 1px solid #262626;
+    border-radius: 14px;
+    padding: 10px 12px;
+    transition: border-color .15s;
+  }
+  #inputwrap:focus-within { border-color: #3a3a3a; }
+  #msg {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #e5e5e5;
+    font-size: 15px;
+    font-family: inherit;
+    resize: none;
+    max-height: 160px;
+    line-height: 1.5;
+    overflow-y: auto;
+  }
+  #msg::placeholder { color: #444; }
+  #sendbtn {
+    background: #232323;
+    border: none;
+    border-radius: 8px;
+    width: 32px; height: 32px;
+    cursor: pointer;
+    color: #777;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    transition: background .15s, color .15s;
+  }
+  #sendbtn:hover:not(:disabled) { background: #333; color: #e5e5e5; }
+  #sendbtn:disabled { opacity: .3; cursor: default; }
 </style>
 </head>
 <body>
 <div id="header">{{ title }}</div>
 <div id="messages"></div>
 <div id="inputbar">
-  <input id="msg" placeholder="Type your message…" autocomplete="off"/>
-  <button onclick="send()">Send</button>
+  <div id="inputwrap">
+    <textarea id="msg" rows="1" placeholder="Message {{ title }}…" autocomplete="off"></textarea>
+    <button id="sendbtn" disabled title="Send (Enter)">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+    </button>
+  </div>
 </div>
 <script>
-const socket = io({ auth: { token: '{{ auth_token }}' } });
-const msgs = document.getElementById('messages');
-const inp  = document.getElementById('msg');
-function ts() { return new Date().toLocaleTimeString(); }
+const socket  = io({ auth: { token: '{{ auth_token }}' } });
+const msgs    = document.getElementById('messages');
+const inp     = document.getElementById('msg');
+const btn     = document.getElementById('sendbtn');
+let   waiting = false;
+
+function scrollBottom() { msgs.scrollTop = msgs.scrollHeight; }
+
 function addMsg(text, role) {
-  const d = document.createElement('div');
-  d.className = 'msg ' + role;
-  d.innerHTML = text + '<span class="ts">' + ts() + '</span>';
-  msgs.appendChild(d);
-  msgs.scrollTop = msgs.scrollHeight;
+  const row = document.createElement('div');
+  row.className = 'row ' + role;
+  const av  = document.createElement('div');
+  av.className = 'avatar ' + role;
+  av.textContent = role === 'agent' ? 'N' : 'U';
+  const bub = document.createElement('div');
+  bub.className = 'bubble ' + role;
+  bub.textContent = text;
+  if (role === 'agent') { row.appendChild(av); row.appendChild(bub); }
+  else                  { row.appendChild(bub); row.appendChild(av); }
+  msgs.appendChild(row);
+  scrollBottom();
 }
+
+function showThinking() {
+  const row = document.createElement('div');
+  row.className = 'row agent'; row.id = 'thinking-row';
+  const av  = document.createElement('div');
+  av.className = 'avatar agent'; av.textContent = 'N';
+  const bub = document.createElement('div');
+  bub.className = 'bubble agent';
+  bub.innerHTML = '<div class="thinking"><span></span><span></span><span></span></div>';
+  row.appendChild(av); row.appendChild(bub);
+  msgs.appendChild(row);
+  scrollBottom();
+}
+
+function hideThinking() {
+  const el = document.getElementById('thinking-row');
+  if (el) el.remove();
+}
+
+function autoResize() {
+  inp.style.height = 'auto';
+  inp.style.height = Math.min(inp.scrollHeight, 160) + 'px';
+}
+
 function send() {
   const t = inp.value.trim();
-  if (!t) return;
+  if (!t || waiting) return;
   addMsg(t, 'user');
   socket.emit('operator_message', { text: t });
-  inp.value = '';
+  inp.value = ''; inp.style.height = 'auto';
+  waiting = true; btn.disabled = true;
+  showThinking();
 }
-inp.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
-socket.on('agent_response', d => addMsg(d.text, 'agent'));
-socket.on('system_info',    d => addMsg('⚙ ' + d.text, 'agent'));
+
+inp.addEventListener('input', () => { autoResize(); btn.disabled = !inp.value.trim() || waiting; });
+inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+btn.addEventListener('click', send);
+
+socket.on('agent_response', d => {
+  hideThinking();
+  addMsg(d.text, 'agent');
+  waiting = false;
+  btn.disabled = !inp.value.trim();
+});
+
 socket.on('connect', () => {
-  {% if greeting %} addMsg('{{ greeting }}', 'agent'); {% endif %}
+  {% if greeting %}addMsg('{{ greeting }}', 'agent');{% endif %}
+  inp.focus();
 });
 </script>
 </body>
@@ -129,7 +274,7 @@ class ChatWebUIBlock(Block):
 
     def __init__(self, block_id: str, config: Dict[str, Any] = None):
         super().__init__(block_id, config)
-        self._pending_messages: List[Dict[str, Any]] = []
+        self._message_queue: queue.Queue = queue.Queue()
         self._conversation: List[Dict[str, Any]] = []
         self._socketio = None
         self._app = None
@@ -216,7 +361,7 @@ class ChatWebUIBlock(Block):
                 "timestamp": datetime.utcnow().isoformat(),
             }
             self._conversation.append(entry)
-            self._pending_messages.append(entry)
+            self._message_queue.put(entry)
             # Trim conversation history
             max_hist = int(self.config.get("history_size", 100))
             if len(self._conversation) > max_hist:
@@ -240,7 +385,7 @@ class ChatWebUIBlock(Block):
         """
         self._ensure_server()
 
-        # Push agent response to browser
+        # Push agent response to browser — emit and return immediately
         response_text = inputs.get("response")
         if response_text and self._socketio:
             self._socketio.emit("agent_response", {"text": str(response_text)})
@@ -249,22 +394,33 @@ class ChatWebUIBlock(Block):
                 "text": str(response_text),
                 "timestamp": datetime.utcnow().isoformat(),
             })
+            return BlockResult(
+                success=True,
+                data={"message": "", "conversation_history": json.dumps(self._conversation[-20:])},
+                metadata={"delivered_response": True, "server_port": self.config.get("port", 7860)},
+            )
 
         # System prompt passthrough (stored for context)
         sys_prompt = inputs.get("system_prompt")
         if sys_prompt:
             self.state["system_prompt"] = str(sys_prompt)
 
-        # Collect pending operator messages
-        messages = list(self._pending_messages)
-        self._pending_messages.clear()
+        # Block until a message arrives (persistent: waits for user input)
+        msg_timeout = int(self.config.get("message_timeout_s", 300))
+        try:
+            entry = self._message_queue.get(timeout=msg_timeout)
+        except queue.Empty:
+            entry = None
 
-        # If no pending messages, wait briefly for one (poll)
-        if not messages:
-            time.sleep(0.2)
-            messages = list(self._pending_messages)
-            self._pending_messages.clear()
+        # Drain any additional messages that arrived concurrently
+        extra = []
+        while not self._message_queue.empty():
+            try:
+                extra.append(self._message_queue.get_nowait())
+            except queue.Empty:
+                break
 
+        messages = ([entry] + extra) if entry else []
         combined = "\n".join(m["text"] for m in messages) if messages else ""
 
         return BlockResult(

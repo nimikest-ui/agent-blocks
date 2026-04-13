@@ -90,6 +90,8 @@ class EvaluatorBlock(Block):
 
     def process(self, inputs: Dict[str, Any]) -> BlockResult:
         response = inputs.get("response", "")
+        if not isinstance(response, str):
+            response = str(response)
         task_type = inputs.get("task_type", "general")
 
         weights = self.config.get("weights", {

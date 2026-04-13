@@ -1,0 +1,152 @@
+author: agent-blocks
+blocks:
+- config:
+    auth_token: ''
+    history_size: 100
+    host: 127.0.0.1
+    port: 7860
+    system_greeting: 🟢 Agent online. How can I help?
+    theme: terminal
+    title: Agent Chat
+  id: chatwebuiblock_1
+  position:
+    x: 16
+    y: 176
+  type: ChatWebUIBlock
+- config:
+    action: query
+    database_path: ./agent_memory.db
+  id: sqlitememoryblock_3
+  position:
+    x: 496
+    y: 240
+  type: SQLiteMemoryBlock
+- config:
+    capture_stderr: false
+    dry_run: false
+    env_extra: {}
+    max_output_bytes: 131072
+    shell: /bin/zsh
+    timeout: 60
+  id: shellexecblock_5
+  position:
+    x: 880
+    y: 96
+  type: ShellExecBlock
+- config:
+    api_key: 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
+    max_context_tokens: 128000
+    max_tokens: 4000
+    model: llama-3.3-70b-versatile
+    temperature: 0.7
+  id: groqproviderblock_6
+  position:
+    x: 528
+    y: -32
+  type: GroqProviderBlock
+- config:
+    temperature: 0.7
+  id: redteamaggressivepersonality_7
+  position:
+    x: 128
+    y: 448
+  type: RedTeamAggressivePersonality
+- config:
+    semantic_eval: false
+    threshold: 0.7
+    weights: {}
+  id: evaluatorblock_9
+  position:
+    x: 176
+    y: -112
+  type: EvaluatorBlock
+- config:
+    allowed_tools: all
+    confirmation_required: false
+    dry_run: false
+    max_output_bytes: 65536
+    shell: false
+    timeout: 120
+  id: toolexecutorblock_11
+  position:
+    x: 1200
+    y: -112
+  type: ToolExecutorBlock
+description: ''
+joints:
+- id: j-7
+  jointType: pipe
+  source: chatwebuiblock_1
+  sourcePort: message
+  target: sqlitememoryblock_3
+  targetPort: user_input
+- id: e-10
+  jointType: pipe
+  source: shellexecblock_5
+  sourcePort: stdout
+  target: groqproviderblock_6
+  targetPort: message
+- id: e-12
+  jointType: pipe
+  source: groqproviderblock_6
+  sourcePort: response
+  target: sqlitememoryblock_3
+  targetPort: agent_response
+- id: e-14
+  jointType: loop
+  source: groqproviderblock_6
+  sourcePort: response
+  target: chatwebuiblock_1
+  targetPort: response
+- id: e-15
+  jointType: pipe
+  source: chatwebuiblock_1
+  sourcePort: message
+  target: redteamaggressivepersonality_7
+  targetPort: message
+- id: e-16
+  jointType: pipe
+  source: redteamaggressivepersonality_7
+  sourcePort: prompt
+  target: groqproviderblock_6
+  targetPort: system_prompt
+- id: e-16
+  jointType: pipe
+  source: evaluatorblock_9
+  sourcePort: quality
+  target: chatwebuiblock_1
+  targetPort: system_prompt
+- id: e-18
+  jointType: pipe
+  source: evaluatorblock_9
+  sourcePort: response
+  target: chatwebuiblock_1
+  targetPort: system_prompt
+- id: e-20
+  jointType: pipe
+  source: shellexecblock_5
+  sourcePort: returncode
+  target: groqproviderblock_6
+  targetPort: system_prompt
+- id: e-21
+  jointType: pipe
+  source: toolexecutorblock_11
+  sourcePort: returncode
+  target: groqproviderblock_6
+  targetPort: system_prompt
+- id: e-22
+  jointType: pipe
+  source: toolexecutorblock_11
+  sourcePort: stderr
+  target: groqproviderblock_6
+  targetPort: messages
+- id: e-23
+  jointType: pipe
+  source: toolexecutorblock_11
+  sourcePort: stdout
+  target: groqproviderblock_6
+  targetPort: messages
+name: guided_1
+settings: {}
+tags: []
+version: 1.0.0

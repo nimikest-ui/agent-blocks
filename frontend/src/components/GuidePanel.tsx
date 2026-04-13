@@ -379,7 +379,6 @@ export default function GuidePanel() {
   if (!chapter) return null;
 
   const currentChoice = guideChoices[chapter.key] ?? '';
-  const isLastStep = guideStep === CHAPTERS.length - 1;
   const isSummary = chapter.key === 'summary';
 
   const canProceed = currentChoice !== '' || chapter.choices.length === 0;

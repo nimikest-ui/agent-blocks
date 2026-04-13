@@ -52,8 +52,46 @@ _DANGEROUS_PATTERNS = [
 _DANGEROUS_RE = [re.compile(p, re.IGNORECASE) for p in _DANGEROUS_PATTERNS]
 
 
+# Positional arg keys — these are passed as bare values, not --key value
+_POSITIONAL_ARGS = {"target", "host", "url", "ip", "file", "path", "domain", "address"}
+
+
+def _json_tool_call_to_cmd(text: str) -> Optional[str]:
+    """Convert JSON tool call {"tool": "...", "args": {...}} to a shell command string."""
+    import json
+    stripped = text.strip()
+    if not (stripped.startswith("{") and stripped.endswith("}")):
+        return None
+    try:
+        obj = json.loads(stripped)
+    except (json.JSONDecodeError, ValueError):
+        return None
+    tool = obj.get("tool", "").strip()
+    if not tool:
+        return None
+    args = obj.get("args", {})
+    parts = [tool]
+    positional = []
+    flags = []
+    for k, v in args.items():
+        sv = str(v) if v is not None else ""
+        if k in _POSITIONAL_ARGS:
+            positional.append(sv)
+        elif isinstance(v, bool):
+            if v:
+                flags.append(f"--{k.replace('_', '-')}")
+        elif sv.startswith("-"):
+            # Already a flag value like "-sV" or "--script=vuln" — pass as-is
+            flags.append(sv)
+        elif sv:
+            flags.append(f"--{k.replace('_', '-')} {sv}")
+    parts.extend(flags)
+    parts.extend(positional)
+    return " ".join(parts)
+
+
 def _extract_command(text: str) -> Optional[str]:
-    """Extract first command from LLM response (code block or bare command)."""
+    """Extract first command from LLM response (code block, JSON tool call, or bare command)."""
     # Prefer fenced code block
     code_match = re.search(r"```(?:bash|sh|zsh)?\s*\n?(.*?)```", text, re.DOTALL)
     if code_match:
@@ -61,6 +99,11 @@ def _extract_command(text: str) -> Optional[str]:
                  if l.strip() and not l.strip().startswith("#")]
         if lines:
             return lines[0]
+
+    # JSON tool call format: {"tool": "nmap", "args": {"target": "127.0.0.1"}}
+    json_cmd = _json_tool_call_to_cmd(text)
+    if json_cmd:
+        return json_cmd
 
     # Dollar-prompt line
     dollar = re.search(r"^\$?\s*([\w/].*)", text, re.MULTILINE)
